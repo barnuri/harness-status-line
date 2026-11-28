@@ -45,6 +45,30 @@ describe('StatusRenderer wrap — a row that fits stays on one line', () => {
 // Row that does not fit wraps at a segment boundary
 // ────────────────────────────────────────────────────────
 
+describe('StatusRenderer wrap — low-priority suffixes drop before wrapping', () => {
+  it('keeps the suffix when the model segment fits', () => {
+    const model: Segment = { ...makeSeg('model'), trimSuffix: ' v1.4.2' };
+    const out = renderer.render([model], 20, spacesCfg);
+    expect(visible(out)).toBe(' model v1.4.2 ');
+  });
+
+  it('drops the suffix when it alone causes wrapping', () => {
+    const folder = makeSeg('folder');
+    const model: Segment = { ...makeSeg('model'), trimSuffix: ' v1.4.2' };
+    const out = renderer.render([folder, model], 15, spacesCfg);
+    expect(out.includes('\n')).toBe(false);
+    expect(visible(out)).toBe(' folder  model ');
+  });
+
+  it('still wraps when the base segment does not fit', () => {
+    const folder = makeSeg('folder');
+    const model: Segment = { ...makeSeg('long-model'), trimSuffix: ' v1.4.2' };
+    const out = renderer.render([folder, model], 15, spacesCfg);
+    expect(out.split('\n')).toHaveLength(2);
+    expect(visible(out.split('\n')[1]!)).toBe(' long-model ');
+  });
+});
+
 describe('StatusRenderer wrap — a row that does not fit wraps at a segment boundary', () => {
   it('spaces mode: the next whole segment moves to a new row', () => {
     // alpha = 7 columns, beta = 6, gamma = 7. alpha + beta = 13 fits in 14; adding gamma gives 20.

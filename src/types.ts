@@ -349,6 +349,7 @@ export interface Segment {
   readonly icon: string;
   readonly label: string;
   readonly value: string;
+  readonly trimSuffix?: string;
   readonly fg: RgbColor;
   readonly bg: RgbColor;
 }

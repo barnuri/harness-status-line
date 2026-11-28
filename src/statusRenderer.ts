@@ -54,13 +54,16 @@ export class StatusRenderer {
       const currentLine = lines[lines.length - 1]!;
       const addW = currentLine.length === 0 ? segW : separatorWidth + segW;
       const fits = terminalWidth <= 0 || currentWidth + addW <= budget;
+      const renderedSegment = !fits && seg.trimSuffix ? { ...seg, trimSuffix: undefined } : seg;
+      const renderedWidth = this.plainWidth(renderedSegment);
+      const trimmedFits = terminalWidth <= 0 || currentWidth + (currentLine.length === 0 ? renderedWidth : separatorWidth + renderedWidth) <= budget;
 
-      if (!fits && currentLine.length > 0) {
-        lines.push([seg]);
-        currentWidth = indentWidth + segW;
+      if (!fits && !trimmedFits && currentLine.length > 0) {
+        lines.push([renderedSegment]);
+        currentWidth = indentWidth + renderedWidth;
       } else {
-        currentLine.push(seg);
-        currentWidth += addW;
+        currentLine.push(renderedSegment);
+        currentWidth += currentLine.length === 1 ? renderedWidth : separatorWidth + renderedWidth;
       }
     }
 
@@ -68,7 +71,7 @@ export class StatusRenderer {
   }
 
   private formatSegmentSpaces(seg: Segment): string {
-    const text = seg.label ? `${seg.icon}${seg.label}: ${seg.value}` : `${seg.icon}${seg.value}`;
+    const text = this.segmentText(seg);
     return `${this.ansi48(seg.bg)}${this.ansi38(seg.fg)}${ANSI.bold} ${text} ${ANSI.reset}`;
   }
 
@@ -82,7 +85,7 @@ export class StatusRenderer {
 
     for (let i = 0; i < segs.length; i++) {
       const seg = segs[i]!;
-      const text = seg.label ? `${seg.icon}${seg.label}: ${seg.value}` : `${seg.icon}${seg.value}`;
+      const text = this.segmentText(seg);
 
       if (i === 0) {
         result += `${this.ansi48(seg.bg)}${this.ansi38(seg.fg)}${ANSI.bold} ${text} `;
@@ -99,9 +102,13 @@ export class StatusRenderer {
     return result;
   }
 
+  private segmentText(seg: Segment): string {
+    const base = seg.label ? `${seg.icon}${seg.label}: ${seg.value}` : `${seg.icon}${seg.value}`;
+    return `${base}${seg.trimSuffix ?? ''}`;
+  }
+
   private plainWidth(seg: Segment): number {
-    const text = seg.label ? `${seg.icon}${seg.label}: ${seg.value}` : `${seg.icon}${seg.value}`;
-    return 1 + text.length + 1;
+    return 1 + this.segmentText(seg).length + 1;
   }
 
   private ansi38(color: RgbColor): string {
