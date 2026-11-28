@@ -47,6 +47,28 @@ afterEach(() => {
 // parse()
 // ────────────────────────────────────────────────────────
 
+describe('harness version segment', () => {
+  const harnesses: ReadonlyArray<readonly [string, StatusJSON]> = [
+    ['Claude Code', { model: 'claude-sonnet-4-6', version: 'Claude Code v2.1.0' }],
+    ['Cursor CLI', { model: { display_name: 'Auto' }, render_width_chars: 120, version: 'Cursor v1.2.3' }],
+    ['Copilot CLI', { model: { display_name: 'GPT-5' }, username: 'octocat', version: 'copilot v0.0.420' }],
+  ];
+
+  for (const [harness, status] of harnesses) {
+    it(`renders the ${harness} payload version next to the model`, () => {
+      const segments = parser.buildSegments(status, cfg);
+      const model = segments.find((segment) => segment.icon === '🤖 ');
+      expect(model?.trimSuffix).toMatch(/^ v\d+\.\d+\.\d+$/);
+    });
+  }
+
+  it('shows no version suffix for an unparseable payload value', () => {
+    const segments = parser.buildSegments({ model: 'claude-sonnet-4-6', version: 'unknown' }, cfg);
+    const model = segments.find((segment) => segment.icon === '🤖 ');
+    expect(model?.trimSuffix).toBeUndefined();
+  });
+});
+
 describe('StatusParser.parse()', () => {
   it('returns empty object for empty string', () => {
     expect(parser.parse('')).toEqual({});

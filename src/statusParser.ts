@@ -9,6 +9,7 @@ import { SessionActivityReader } from './shared/sessionActivityReader.ts';
 import { ActivitySegment } from './shared/activitySegment.ts';
 import { BackgroundTaskReader } from './shared/backgroundTaskReader.ts';
 import { BackgroundTaskSegment } from './shared/backgroundTaskSegment.ts';
+import { formatHarnessVersion, HarnessVersionReader } from './shared/harnessVersion.ts';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -64,6 +65,7 @@ export class StatusParser {
   private readonly backgroundReader = new BackgroundTaskReader();
   private readonly backgroundSegment = new BackgroundTaskSegment();
   private readonly payloadClassifier = new PayloadClassifier();
+  private readonly harnessVersionReader = new HarnessVersionReader();
   private readonly quotaAmountFormat = new Intl.NumberFormat(StatusParser.QUOTA_LOCALE, { maximumFractionDigits: 0 });
 
   constructor(autoModelReader?: CursorAutoModelReader, copilotEffortReader?: CopilotEffortReader, activityReader?: SessionActivityReader) {
@@ -139,7 +141,15 @@ export class StatusParser {
     if (visibility.model) {
       const model = this.extractModel(status, effort);
       if (model) {
-        segments.push({ icon: '🤖 ', label: '', value: model, fg: colors.model.fg, bg: colors.model.bg });
+        const version = this.extractHarnessVersion(status);
+        segments.push({
+          icon: '🤖 ',
+          label: '',
+          value: model,
+          ...(version ? { trimSuffix: ` ${version}` } : {}),
+          fg: colors.model.fg,
+          bg: colors.model.bg,
+        });
       }
     }
 
@@ -304,6 +314,13 @@ export class StatusParser {
 
   private isOpencodeHubStatus(status: StatusJSON): boolean {
     return this.payloadClassifier.hubModelId(status) !== null;
+  }
+
+  private extractHarnessVersion(status: StatusJSON): string {
+    if (status.version !== undefined) {
+      return formatHarnessVersion(status.version);
+    }
+    return this.harnessVersionReader.read(this.payloadClassifier.classify(status));
   }
 
   private isCursorPayload(status: StatusJSON): boolean {

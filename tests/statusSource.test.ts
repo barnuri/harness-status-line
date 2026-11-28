@@ -178,5 +178,11 @@ describe('OpencodeStatusSource.build()', () => {
     it('passes the opencode version through', () => {
       expect(source.build({ version: '1.18.11' }, null).version).toBe('1.18.11');
     });
+
+    it('renders the normalized opencode version next to the model', () => {
+      const config = configWith({ auth: false, git: false, slug: false, folder: false, context: false });
+      const segments = parser.buildSegments(source.build({ model: 'claude-opus-5', version: 'v1.18.11' }, null), config);
+      expect(segments[0]?.trimSuffix).toBe(' v1.18.11');
+    });
   });
 });
