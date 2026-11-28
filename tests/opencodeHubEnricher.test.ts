@@ -3,6 +3,7 @@ import { OpencodeHubEnricher } from '../src/opencode/hubEnricher.ts';
 import type { OpencodeStatusInput, StatusJSON } from '../src/types.ts';
 
 const HUB_INPUT: OpencodeStatusInput = {
+  harness: 'opencode',
   providerId: 'llm-hub',
   modelId: 'hub/smart-auto-balance',
   model: 'Smart Auto (Balance) (recommended)',

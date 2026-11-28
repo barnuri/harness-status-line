@@ -14,6 +14,7 @@ export function formatHarnessVersion(raw: string | undefined): string {
 export class HarnessVersionReader {
   private static readonly CACHE_FILE = path.join(os.homedir(), '.claude', 'harness-status-line-versions.json');
   private static readonly COMMANDS: Readonly<Record<HarnessCommandKind, readonly string[]>> = {
+    opencode: ['opencode', '--version'],
     cursor: ['cursor-agent', '--version'],
     'copilot-cli': ['copilot', '--version'],
     claude: ['claude', '--version'],

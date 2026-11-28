@@ -5,6 +5,7 @@ export class OpencodeStatusSource {
     const contextWindow = this.buildContextWindow(input);
 
     return {
+      harness: input.harness,
       ...(input.directory ? { cwd: input.directory, workspace: { current_dir: input.directory } } : {}),
       ...(input.model ? { model: input.model } : {}),
       ...(input.sessionId ? { session_id: input.sessionId } : {}),

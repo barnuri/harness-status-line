@@ -13,6 +13,9 @@ export class PayloadClassifier {
   }
 
   classify(status: StatusJSON): PayloadKind {
+    if (status.harness === 'opencode') {
+      return 'opencode';
+    }
     if (typeof status.render_width_chars === 'number' || typeof status.autorun === 'boolean') {
       return 'cursor';
     }

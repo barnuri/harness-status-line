@@ -74,7 +74,7 @@ export interface ApiInfo {
   readonly base_url?: string;
 }
 
-export type PayloadKind = 'cursor' | 'copilot-cli' | 'claude-hub' | 'claude';
+export type PayloadKind = 'opencode' | 'cursor' | 'copilot-cli' | 'claude-hub' | 'claude';
 
 export type EffortLevel = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
@@ -175,6 +175,7 @@ export interface LlmHubDecisionLookup {
 export type ActivityState = 'running' | 'compacting' | 'permission' | 'question' | 'idle' | 'error' | 'interrupted';
 
 export interface StatusJSON {
+  readonly harness?: 'opencode';
   // Set by a harness adapter that knows the live state. Claude Code has none, so the parser reads the hook state file.
   readonly activity?: ActivityState;
   readonly cwd?: string;
@@ -240,6 +241,7 @@ export interface SubagentRowOutput {
 }
 
 export interface OpencodeStatusInput {
+  readonly harness: 'opencode';
   readonly directory?: string;
   readonly model?: string;
   readonly modelId?: string;

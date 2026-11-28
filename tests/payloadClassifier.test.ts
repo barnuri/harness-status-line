@@ -6,6 +6,10 @@ describe('PayloadClassifier', () => {
   const classifier = new PayloadClassifier({});
   const classify = (status: StatusJSON): string => classifier.classify(status);
 
+  it('classifies an opencode payload by its harness marker', () => {
+    expect(classify({ harness: 'opencode' })).toBe('opencode');
+  });
+
   it('classifies a Cursor payload by its render width', () => {
     expect(classify({ render_width_chars: 120 } as StatusJSON)).toBe('cursor');
   });

@@ -17,6 +17,7 @@ export class OpencodeStateReader {
     const version = api.app?.version;
 
     return {
+      harness: 'opencode',
       ...(directory ? { directory } : {}),
       ...(version ? { version } : {}),
       ...(sessionId ? { sessionId } : {}),

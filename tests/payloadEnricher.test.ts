@@ -12,6 +12,7 @@ import type { PayloadKind, StatusJSON } from '../src/types.ts';
 
 describe('PayloadEnricher', () => {
   const payloads: Readonly<Record<PayloadKind, StatusJSON>> = {
+    opencode: { harness: 'opencode' },
     cursor: { render_width_chars: 120 } as StatusJSON,
     'copilot-cli': { ai_used: 3 } as StatusJSON,
     'claude-hub': { session_id: 'hub', model: { id: 'copilot/auto' }, cost: { total_cost_usd: 5 } } as StatusJSON,
@@ -25,7 +26,13 @@ describe('PayloadEnricher', () => {
       built.push(kind);
       return { apply: (status: StatusJSON): StatusJSON => status };
     };
-    return { cursor: factory('cursor'), 'copilot-cli': factory('copilot-cli'), 'claude-hub': factory('claude-hub'), claude: factory('claude') };
+    return {
+      opencode: factory('opencode'),
+      cursor: factory('cursor'),
+      'copilot-cli': factory('copilot-cli'),
+      'claude-hub': factory('claude-hub'),
+      claude: factory('claude'),
+    };
   };
 
   beforeEach(() => {

@@ -38,7 +38,7 @@ const api = (
 describe('OpencodeStateReader.read()', () => {
   describe('empty and hostile input', () => {
     it('returns an empty input for a bare object', () => {
-      expect(reader.read({})).toEqual({});
+      expect(reader.read({})).toEqual({ harness: 'opencode' });
     });
 
     it('survives accessors that throw', () => {
@@ -61,7 +61,7 @@ describe('OpencodeStateReader.read()', () => {
         },
       };
 
-      expect(reader.read(throwing, 'ses-1')).toEqual({ sessionId: 'ses-1' });
+      expect(reader.read(throwing, 'ses-1')).toEqual({ harness: 'opencode', sessionId: 'ses-1' });
     });
   });
 
@@ -71,6 +71,7 @@ describe('OpencodeStateReader.read()', () => {
       const input = reader.read(api(undefined, selected as Partial<OpencodeTuiSlice>), 'ses-1');
 
       expect(input).toEqual({
+        harness: 'opencode',
         directory: '/repo/project',
         version: '2.2.7',
         sessionId: 'ses-1',

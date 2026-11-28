@@ -14,6 +14,7 @@ export type KindEnricherFactories = Readonly<Record<PayloadKind, () => KindEnric
 // Each enricher builds stores and clients, so build only the one this harness needs.
 export class PayloadEnricher {
   private static readonly DEFAULT_FACTORIES: KindEnricherFactories = {
+    opencode: () => new SpendEnricher(),
     cursor: () => new CursorStatusEnricher(),
     'copilot-cli': () => new CopilotQuotaEnricher(),
     'claude-hub': () => new LlmHubEnricher(),
