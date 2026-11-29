@@ -54,16 +54,12 @@ export class StatusRenderer {
       const currentLine = lines[lines.length - 1]!;
       const addW = currentLine.length === 0 ? segW : separatorWidth + segW;
       const fits = terminalWidth <= 0 || currentWidth + addW <= budget;
-      const renderedSegment = !fits && seg.trimSuffix ? { ...seg, trimSuffix: undefined } : seg;
-      const renderedWidth = this.plainWidth(renderedSegment);
-      const trimmedFits = terminalWidth <= 0 || currentWidth + (currentLine.length === 0 ? renderedWidth : separatorWidth + renderedWidth) <= budget;
-
-      if (!fits && !trimmedFits && currentLine.length > 0) {
-        lines.push([renderedSegment]);
-        currentWidth = indentWidth + renderedWidth;
+      if (!fits && currentLine.length > 0) {
+        lines.push([seg]);
+        currentWidth = indentWidth + segW;
       } else {
-        currentLine.push(renderedSegment);
-        currentWidth += currentLine.length === 1 ? renderedWidth : separatorWidth + renderedWidth;
+        currentLine.push(seg);
+        currentWidth += currentLine.length === 1 ? segW : separatorWidth + segW;
       }
     }
 
@@ -104,7 +100,7 @@ export class StatusRenderer {
 
   private segmentText(seg: Segment): string {
     const base = seg.label ? `${seg.icon}${seg.label}: ${seg.value}` : `${seg.icon}${seg.value}`;
-    return `${base}${seg.trimSuffix ?? ''}`;
+    return base;
   }
 
   private plainWidth(seg: Segment): number {

@@ -23,7 +23,7 @@ export class OpencodeStatusRenderer {
 
   private renderSegment(segment: Segment): JSX.Element {
     return jsx('text', {
-      content: this.style.padded({ ...segment, value: `${segment.value}${segment.trimSuffix ?? ''}` }),
+      content: this.style.padded(segment),
       bg: this.style.hex(segment.bg),
       fg: this.style.hex(segment.fg),
     });

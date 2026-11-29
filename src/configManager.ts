@@ -18,6 +18,7 @@ export class ConfigManager {
       git: true,
       ghx: true,
       model: true,
+      version: true,
       context: true,
       auth: true,
       rateLimits: true,

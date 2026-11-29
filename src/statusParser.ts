@@ -167,26 +167,29 @@ export class StatusParser {
     const effort = visibility.effort ? this.extractEffort(status) : null;
 
     const model = visibility.model ? this.extractModel(status, effort) : null;
-    const version = this.extractHarnessVersion(status);
-    if (visibility.model && model) {
+    if (model) {
       segments.push({
         icon: '🤖 ',
         label: '',
         value: model,
-        ...(version ? { trimSuffix: ` ${version}` } : {}),
         fg: colors.model.fg,
         bg: colors.model.bg,
       });
-    } else if (version) {
-      const harness = this.payloadClassifier.classify(status);
-      const label = harness === 'copilot-cli' ? 'copilot' : harness === 'claude-hub' ? 'claude' : harness;
-      segments.push({
-        icon: '',
-        label: '',
-        value: `${label} ${version}`,
-        fg: colors.model.fg,
-        bg: colors.model.bg,
-      });
+    }
+
+    if (visibility.version) {
+      const version = this.extractHarnessVersion(status);
+      if (version) {
+        const harness = this.payloadClassifier.classify(status);
+        const label = harness === 'copilot-cli' ? 'copilot' : harness === 'claude-hub' ? 'claude' : harness;
+        segments.push({
+          icon: '🏷 ',
+          label: '',
+          value: `${label} ${version}`,
+          fg: colors.model.fg,
+          bg: colors.model.bg,
+        });
+      }
     }
 
     if (effort && !status.llm_hub_auto) {

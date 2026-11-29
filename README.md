@@ -38,7 +38,8 @@ A Bun/TypeScript status line for coding-agent harnesses — not Claude Code only
 | Segment | Color | Description |
 |---|---|---|
 | **📁 folder** | Blue bg | Current working directory basename |
-| **🤖 model vN.N.N** | Purple bg | Current model plus the harness version. Before a model exists, a standalone `opencode vN.N.N` / `claude vN.N.N` / `copilot vN.N.N` / `cursor vN.N.N` chip shows the version once. |
+| **🤖 model** | Purple bg | Current model. |
+| **🏷 opencode vN.N.N** | Purple bg | Harness version in its own chip after the model. The harness label is `claude`, `copilot`, or `cursor` for stdin renderers. |
 | **ctx: N% · used/total** | Green/Yellow/Red bg | Context window usage % plus the absolute size in tokens (`0.42M/1M`, both scaled to one unit) — turns yellow >60%, red >80% |
 | **session: N%** | Cyan/Yellow/Red bg | Remaining session quota % — turns yellow <50%, red <20% |
 | **week: N%** | Cyan/Yellow/Red bg | Remaining weekly quota % |
@@ -238,7 +239,8 @@ Add this to `~/.cursor/cli-config.json`:
 | folder | `cwd` / `workspace.current_dir` | Basename only. `workspace.project_dir` is the transcript store and is not shown. |
 | worktree | `worktree.name` | Omitted when absent, or when the name equals the folder basename. |
 | slug | `session_id` → `~/.claude/session-slugs/<id>` | Falls back to `session_name` when no slug file exists. |
-| model | `model.display_name` | Appends `param_summary` and ` · max` when `max_mode` is true. The harness version comes from `version` when present, else a cached `cursor-agent --version` read. |
+| model | `model.display_name` | Appends `param_summary` and ` · max` when `max_mode` is true. |
+| harness version | `version` or cached `cursor-agent --version` | Shown as `🏷 cursor vN.N.N`. Hide with `config set segments.version false`. |
 | vim | `vim.mode` | `NORMAL` / `INSERT`. Omitted when vim mode is off. |
 | ctx | `context_window.used_percentage` | Falls back to `remaining_percentage` when used is null. Turns yellow >60%, red >80%. |
 | autorun | `autorun` | Shown as `autorun: on` only when `true`. |
@@ -297,7 +299,8 @@ Note `refreshInterval` is in **seconds** here (Copilot CLI's own convention), un
 | Segment | Copilot CLI field | Notes |
 |---|---|---|
 | folder | `cwd` / `workspace.current_dir` | Basename only. |
-| model | `model.display_name` | Falls back to `model.id`. The harness version comes from `version` when present, else a cached `copilot --version` read. |
+| model | `model.display_name` | Falls back to `model.id`. |
+| harness version | `version` or cached `copilot --version` | Shown as `🏷 copilot vN.N.N`. Hide with `config set segments.version false`. |
 | ctx | `context_window.current_context_used_percentage` | Shows the current fill percentage only. Values above 100 are interpreted as tenths of a percent (`813` → `81%`). Copilot's `current_context_tokens` is cumulative session usage, so it is not shown against the context limit. |
 | cost | `ai_used.total_nano_aiu` | AI credits converted to USD (1 credit = $0.01) and shown as `$X.XX session`, like Claude Code. Omitted when `ai_used` is absent. |
 | quota | Copilot GitHub CLI `premium_interactions` entitlement or `assistant.usage` cache | Shows the most-used finite plan quota as `% used · reset in …`. Never sourced from llm-hub. |
@@ -399,7 +402,7 @@ looks for `tui.ts` in it. The line renders full width at the bottom of the app (
 | git branch | derived from the folder by the shared parser |
 | ghx profile | `ghx ghx current` run in the folder by the shared parser; hidden when [ghx](https://github.com/barnuri/ghx) is not installed or no profile matches |
 | model | the newest assistant message's model, else the prompt's selected model, named from `context.data.location.model.list()` |
-| harness version | `context.app.version` | Normalized next to the model as `vN.N.N`; omitted for invalid values. |
+| harness version | `context.app.version` | Shown in its own `🏷 opencode vN.N.N` chip after the model, including at startup. Omitted for invalid values or when `segments.version` is false. |
 | context % / size | that message's `tokens` (input + output + reasoning + cache) against the model's `limit.context` |
 | session cost | `context.data.session.cost(sessionID)` |
 | auth, rate limits | `~/.claude/usage-snapshot.json` |

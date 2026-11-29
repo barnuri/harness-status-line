@@ -289,6 +289,7 @@ export interface SegmentVisibility {
   readonly git: boolean;
   readonly ghx: boolean;
   readonly model: boolean;
+  readonly version: boolean;
   readonly context: boolean;
   readonly auth: boolean;
   readonly rateLimits: boolean;
@@ -351,7 +352,6 @@ export interface Segment {
   readonly icon: string;
   readonly label: string;
   readonly value: string;
-  readonly trimSuffix?: string;
   readonly fg: RgbColor;
   readonly bg: RgbColor;
 }

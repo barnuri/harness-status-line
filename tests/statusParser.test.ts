@@ -70,18 +70,24 @@ describe('harness version segment', () => {
       expect(rendered.match(/v\d+\.\d+\.\d+/g)).toHaveLength(1);
     });
 
-    it(`keeps the ${harness} payload version only on its model chip`, () => {
+    it(`places the ${harness} version chip directly after the model`, () => {
       const modelStatus = { ...status, model: harness === 'Claude Code' ? 'claude-sonnet-4-6' : { display_name: 'Auto' } };
       const segments = parser.buildSegments(modelStatus, cfg);
-      expect(segments.filter((segment) => segment.trimSuffix)).toHaveLength(1);
-      expect(segments.filter((segment) => segment.value.startsWith(`${label} v`))).toHaveLength(0);
+      const modelIndex = segments.findIndex((segment) => segment.icon === '🤖 ');
+      expect(segments[modelIndex]?.value).not.toContain(' v');
+      expect(segments[modelIndex + 1]?.value).toMatch(new RegExp(`^${label} v\\d+\\.\\d+\\.\\d+$`));
     });
   }
 
-  it('shows no version suffix for an unparseable payload value', () => {
+  it('shows no version chip for an unparseable payload value', () => {
     const segments = parser.buildSegments({ model: 'claude-sonnet-4-6', version: 'unknown' }, cfg);
-    const model = segments.find((segment) => segment.icon === '🤖 ');
-    expect(model?.trimSuffix).toBeUndefined();
+    expect(segments.map((segment) => segment.value)).toEqual(['claude-sonnet-4-6', 'Sub']);
+  });
+
+  it('hides the version chip when segments.version is false', () => {
+    const config = makeConfig({ segments: { ...cfg.segments, version: false } });
+    const segments = parser.buildSegments({ model: 'claude-sonnet-4-6', version: 'Claude Code v2.1.0' }, config);
+    expect(segments.map((segment) => segment.value)).toEqual(['claude-sonnet-4-6', 'Sub']);
   });
 });
 
@@ -202,13 +208,13 @@ describe('buildSegments() — slug segment', () => {
 
   it('omits the slug segment when no slug file exists for the session', () => {
     const segs = parser.buildSegments({ session_id: 'session-with-no-slug-file' }, cfg);
-    expect(segs.find(s => s.icon === '🏷 ')).toBeUndefined();
+    expect(segs.find(s => s.icon === '🏷 ' && s.value.startsWith('session-with'))).toBeUndefined();
   });
 
   it('omits the slug segment when session_id is absent', () => {
     withClearedSlugEnv(() => {
       const segs = parser.buildSegments({}, cfg);
-      expect(segs.find(s => s.icon === '🏷 ')).toBeUndefined();
+      expect(segs.find(s => s.icon === '🏷 ' && s.value !== 'claude v2.1.322')).toBeUndefined();
     });
   });
 
@@ -248,7 +254,7 @@ describe('buildSegments() — slug segment', () => {
     try {
       const config = makeConfig({ segments: { ...cfg.segments, slug: false } });
       const segs = parser.buildSegments({ session_id: sessionId }, config);
-      expect(segs.find(s => s.icon === '🏷 ')).toBeUndefined();
+      expect(segs.find(s => s.icon === '🏷 ' && s.value !== 'claude v2.1.322')).toBeUndefined();
     } finally {
       removeSlugFile(sessionId);
     }
@@ -1195,7 +1201,7 @@ describe('buildSegments() — auth segment', () => {
 // ────────────────────────────────────────────────────────
 
 describe('buildSegments() — ordering', () => {
-  it('emits segments in order: folder, git, model, ctx, auth, rate limits', () => {
+  it('emits segments in order: folder, git, model, version, ctx, auth, rate limits', () => {
     const slugEnvKeys = [
       'CURSOR_CONVERSATION_ID',
       'CLAUDE_CODE_SESSION_ID',
@@ -1222,9 +1228,10 @@ describe('buildSegments() — ordering', () => {
       expect(icons[0]).toBe('📁 ');
       expect(icons[1]).toBe('⎇ ');
       expect(icons[2]).toBe('🤖 ');
-      expect(icons[3]).toBe('⏳ ');
-      expect(icons[4]).toBe('✨ ');
-      expect(icons[5]).toBe('⏱ ');
+      expect(icons[3]).toBe('🏷 ');
+      expect(icons[4]).toBe('⏳ ');
+      expect(icons[5]).toBe('✨ ');
+      expect(icons[6]).toBe('⏱ ');
     } finally {
       for (const key of slugEnvKeys) {
         const prev = saved[key];
@@ -1603,7 +1610,7 @@ describe('buildSegments() — Copilot CLI payload', () => {
       const segs = effortParser.buildSegments(makeCopilotStatus(), cfg);
       expect(segs.find(s => s.icon === '🧠 ')?.value).toBe('high');
       const icons = segs.map(s => s.icon);
-      expect(icons.indexOf('🧠 ')).toBe(icons.indexOf('🤖 ') + 1);
+      expect(icons.indexOf('🧠 ')).toBe(icons.indexOf('🏷 ') + 1);
 
       const named = makeCopilotStatus({
         model: { id: 'claude-opus-5.5', display_name: 'claude-opus-5.5 · high' },

@@ -45,27 +45,14 @@ describe('StatusRenderer wrap — a row that fits stays on one line', () => {
 // Row that does not fit wraps at a segment boundary
 // ────────────────────────────────────────────────────────
 
-describe('StatusRenderer wrap — low-priority suffixes drop before wrapping', () => {
-  it('keeps the suffix when the model segment fits', () => {
-    const model: Segment = { ...makeSeg('model'), trimSuffix: ' v1.4.2' };
-    const out = renderer.render([model], 20, spacesCfg);
-    expect(visible(out)).toBe(' model v1.4.2 ');
-  });
-
-  it('drops the suffix when it alone causes wrapping', () => {
+describe('StatusRenderer wrap — separate version chip', () => {
+  it('wraps the version chip when it does not fit beside the model', () => {
     const folder = makeSeg('folder');
-    const model: Segment = { ...makeSeg('model'), trimSuffix: ' v1.4.2' };
-    const out = renderer.render([folder, model], 15, spacesCfg);
-    expect(out.includes('\n')).toBe(false);
-    expect(visible(out)).toBe(' folder  model ');
-  });
-
-  it('still wraps when the base segment does not fit', () => {
-    const folder = makeSeg('folder');
-    const model: Segment = { ...makeSeg('long-model'), trimSuffix: ' v1.4.2' };
-    const out = renderer.render([folder, model], 15, spacesCfg);
+    const model = makeSeg('model');
+    const version = makeSeg('opencode v1.4.2');
+    const out = renderer.render([folder, model, version], 15, spacesCfg);
     expect(out.split('\n')).toHaveLength(2);
-    expect(visible(out.split('\n')[1]!)).toBe(' long-model ');
+    expect(visible(out.split('\n')[1]!)).toBe(' opencode v1.4.2 ');
   });
 });
 

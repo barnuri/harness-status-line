@@ -160,30 +160,31 @@ export class OpencodeStatusLinePlugin {
   }
 
   private versionedSegments(current: ReadonlyArray<Segment>): Segment[] {
-    const version = formatHarnessVersion(this.context.app?.version) || this.harnessVersionReader.read('opencode');
-    if (!version) {
-      return [...current];
+    if (!this.config.segments.version) {
+      return current.filter((segment) => !(segment.icon === '🏷 ' && segment.value.startsWith('opencode v')));
     }
 
-    const modelIndex = current.findIndex((segment) => segment.icon === '🤖 ');
-    if (modelIndex >= 0) {
-      return current.map((segment, index) => index === modelIndex
-        ? {
-            ...segment,
-            value: segment.value.replace(/\s+v+\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/, ''),
-            trimSuffix: ` ${version}`,
-          }
-        : segment);
+    const version = formatHarnessVersion(this.context.app?.version) || this.harnessVersionReader.read('opencode');
+    const withoutVersion = current.filter((segment) => {
+      return !(segment.icon === '🏷 ' && formatHarnessVersion(segment.value) === version);
+    });
+    if (!version) {
+      return withoutVersion;
     }
-    const versionIndex = current.findIndex((segment) => segment.icon === '' && formatHarnessVersion(segment.value) === version);
-    if (versionIndex >= 0) {
-      return current.map((segment, index) => index === versionIndex
-        ? { ...segment, value: `opencode ${version}` }
-        : segment);
-    }
+
+    const modelIndex = withoutVersion.findIndex((segment) => segment.icon === '🤖 ');
+    const insertAt = modelIndex >= 0 ? modelIndex + 1 : 0;
+    const versionSegment: Segment = {
+      icon: '🏷 ',
+      label: '',
+      value: `opencode ${version}`,
+      fg: this.config.colors.model.fg,
+      bg: this.config.colors.model.bg,
+    };
     return [
-      { icon: '', label: '', value: `opencode ${version}`, fg: this.config.colors.model.fg, bg: this.config.colors.model.bg },
-      ...current,
+      ...withoutVersion.slice(0, insertAt),
+      versionSegment,
+      ...withoutVersion.slice(insertAt),
     ];
   }
 

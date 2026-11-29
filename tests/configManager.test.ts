@@ -32,6 +32,7 @@ describe('ConfigManager — DEFAULT_CONFIG', () => {
     expect(segments.folder).toBe(true);
     expect(segments.git).toBe(true);
     expect(segments.model).toBe(true);
+    expect(segments.version).toBe(true);
     expect(segments.context).toBe(true);
     expect(segments.auth).toBe(true);
     expect(segments.rateLimits).toBe(true);
