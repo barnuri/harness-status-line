@@ -180,14 +180,12 @@ export class StatusParser {
     if (visibility.version) {
       const version = this.extractHarnessVersion(status);
       if (version) {
-        const harness = this.payloadClassifier.classify(status);
-        const label = harness === 'copilot-cli' ? 'copilot' : harness === 'claude-hub' ? 'claude' : harness;
         segments.push({
-          icon: '🏷 ',
+          icon: '',
           label: '',
-          value: `${label} ${version}`,
-          fg: colors.model.fg,
-          bg: colors.model.bg,
+          value: version,
+          fg: colors.version.fg,
+          bg: colors.version.bg,
         });
       }
     }

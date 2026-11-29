@@ -53,7 +53,7 @@ describe('ConfigManager — DEFAULT_CONFIG', () => {
   it('DEFAULT_CONFIG has all required color keys', () => {
     const { colors } = ConfigManager.DEFAULT_CONFIG;
     for (const key of [
-      'folder', 'git', 'model', 'ctxHealthy', 'ctxWarning', 'ctxCritical',
+      'folder', 'git', 'model', 'version', 'ctxHealthy', 'ctxWarning', 'ctxCritical',
       'authSubscription', 'authApi', 'rateHealthy', 'rateWarning', 'rateCritical',
       'slug', 'effort', 'workflow', 'vim', 'worktree', 'autorun', 'yolo', 'lines',
       'activityRunning', 'activityWaiting', 'activityIdle', 'activityError', 'activityStopped',

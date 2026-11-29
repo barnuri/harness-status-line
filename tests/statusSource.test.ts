@@ -33,7 +33,7 @@ describe('OpencodeStatusSource.build()', () => {
 
     it('produces the standalone version segment', () => {
       const config = configWith({ auth: false, git: false, slug: false });
-      expect(parser.buildSegments(source.build({ harness: 'opencode', }, null), config).map((segment) => segment.value)).toEqual(['opencode v2.4.1']);
+      expect(parser.buildSegments(source.build({ harness: 'opencode', }, null), config).map((segment) => segment.value)).toEqual(['v2.4.1']);
     });
   });
 
@@ -47,7 +47,7 @@ describe('OpencodeStatusSource.build()', () => {
     it('renders the folder segment from the basename', () => {
       const config = configWith({ auth: false, git: false, slug: false });
       const segments = parser.buildSegments(source.build({ harness: 'opencode',  directory: '/tmp/my-project' }, null), config);
-      expect(segments.map((segment) => segment.value)).toEqual(['my-project', 'opencode v2.4.1']);
+      expect(segments.map((segment) => segment.value)).toEqual(['my-project', 'v2.4.1']);
     });
   });
 
@@ -55,7 +55,7 @@ describe('OpencodeStatusSource.build()', () => {
     it('passes the model string through to the model segment', () => {
       const config = configWith({ auth: false, git: false, slug: false, folder: false });
       const segments = parser.buildSegments(source.build({ harness: 'opencode',  model: 'anthropic/claude-opus-5' }, null), config);
-      expect(segments.map((segment) => segment.value)).toEqual(['anthropic/claude-opus-5', 'opencode v2.4.1']);
+      expect(segments.map((segment) => segment.value)).toEqual(['anthropic/claude-opus-5', 'v2.4.1']);
     });
 
     it('omits the model key when absent', () => {
@@ -70,7 +70,7 @@ describe('OpencodeStatusSource.build()', () => {
 
       const config = configWith({ auth: false, git: false, slug: false, folder: false });
       const segments = parser.buildSegments(status, config);
-      expect(segments.map((segment) => segment.value)).toEqual(['opencode v2.4.1', '23% · 45k/200k']);
+      expect(segments.map((segment) => segment.value)).toEqual(['v2.4.1', '23% · 45k/200k']);
     });
 
     it('omits the context segment when context visibility is off', () => {
@@ -79,7 +79,7 @@ describe('OpencodeStatusSource.build()', () => {
         source.build({ harness: 'opencode',  contextTokens: 45_000, contextWindowSize: 200_000 }, null),
         config,
       );
-      expect(segments.map((segment) => segment.value)).toEqual(['opencode v2.4.1']);
+      expect(segments.map((segment) => segment.value)).toEqual(['v2.4.1']);
     });
 
     it('renders the token count next to the percentage when the size is known', () => {
@@ -88,7 +88,7 @@ describe('OpencodeStatusSource.build()', () => {
         source.build({ harness: 'opencode',  contextTokens: 45_000, contextWindowSize: 200_000 }, null),
         config,
       );
-      expect(segments.map((s) => s.value)).toEqual(['opencode v2.4.1', '23% · 45k/200k']);
+      expect(segments.map((s) => s.value)).toEqual(['v2.4.1', '23% · 45k/200k']);
     });
 
     it('omits context_window entirely when neither tokens nor size are given', () => {
@@ -169,7 +169,7 @@ describe('OpencodeStatusSource.build()', () => {
       expect(segments.map((s) => s.label)).toEqual(['', '', '', 'ctx', 'auth', 'daily', 'weekly']);
       expect(segments[0]?.value).toBe('my-project');
       expect(segments[1]?.value).toBe('claude-opus-5');
-      expect(segments[2]?.value).toBe('opencode v2.4.1');
+      expect(segments[2]?.value).toBe('v2.4.1');
     });
   });
 
@@ -181,7 +181,7 @@ describe('OpencodeStatusSource.build()', () => {
     it('renders the normalized opencode version after the model', () => {
       const config = configWith({ auth: false, git: false, slug: false, folder: false, context: false });
       const segments = parser.buildSegments(source.build({ harness: 'opencode', model: 'claude-opus-5', version: 'v1.18.11' }, null), config);
-      expect(segments.map((segment) => segment.value)).toEqual(['claude-opus-5', 'opencode v1.18.11']);
+      expect(segments.map((segment) => segment.value)).toEqual(['claude-opus-5', 'v1.18.11']);
     });
 
     it('renders the opencode command fallback without a model or session', () => {
@@ -190,7 +190,7 @@ describe('OpencodeStatusSource.build()', () => {
       const segments = parser.buildSegments(status, config);
 
       expect(segments).toHaveLength(1);
-      expect(segments[0]?.value).toBe('opencode v2.4.1');
+      expect(segments[0]?.value).toBe('v2.4.1');
     });
   });
 });

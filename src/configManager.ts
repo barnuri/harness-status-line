@@ -41,6 +41,7 @@ export class ConfigManager {
       git:              { bg: [47, 58, 97],   fg: [248, 250, 252] },
       ghx:              { bg: [36, 41, 47],   fg: [248, 250, 252] },
       model:            { bg: [51, 65, 85],   fg: [248, 250, 252] },
+      version:          { bg: [14, 116, 144], fg: [248, 250, 252] },
       ctxHealthy:       { bg: [21, 128, 61],  fg: [248, 250, 252] },
       ctxWarning:       { bg: [180, 83, 9],   fg: [15, 23, 42]    },
       ctxCritical:      { bg: [185, 28, 28],  fg: [248, 250, 252] },

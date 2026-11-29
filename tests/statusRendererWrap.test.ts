@@ -49,10 +49,10 @@ describe('StatusRenderer wrap — separate version chip', () => {
   it('wraps the version chip when it does not fit beside the model', () => {
     const folder = makeSeg('folder');
     const model = makeSeg('model');
-    const version = makeSeg('opencode v1.4.2');
+    const version = makeSeg('v1.4.2');
     const out = renderer.render([folder, model, version], 15, spacesCfg);
     expect(out.split('\n')).toHaveLength(2);
-    expect(visible(out.split('\n')[1]!)).toBe(' opencode v1.4.2 ');
+    expect(visible(out.split('\n')[1]!)).toBe(' v1.4.2 ');
   });
 });
 

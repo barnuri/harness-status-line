@@ -160,13 +160,16 @@ export class OpencodeStatusLinePlugin {
   }
 
   private versionedSegments(current: ReadonlyArray<Segment>): Segment[] {
+    const isVersionSegment = (segment: Segment): boolean => {
+      return segment.icon === '' || (segment.icon === '🏷 ' && segment.value.startsWith('opencode v'));
+    };
     if (!this.config.segments.version) {
-      return current.filter((segment) => !(segment.icon === '🏷 ' && segment.value.startsWith('opencode v')));
+      return current.filter((segment) => !isVersionSegment(segment) || !formatHarnessVersion(segment.value));
     }
 
     const version = formatHarnessVersion(this.context.app?.version) || this.harnessVersionReader.read('opencode');
     const withoutVersion = current.filter((segment) => {
-      return !(segment.icon === '🏷 ' && formatHarnessVersion(segment.value) === version);
+      return !isVersionSegment(segment) || !formatHarnessVersion(segment.value);
     });
     if (!version) {
       return withoutVersion;
@@ -175,11 +178,11 @@ export class OpencodeStatusLinePlugin {
     const modelIndex = withoutVersion.findIndex((segment) => segment.icon === '🤖 ');
     const insertAt = modelIndex >= 0 ? modelIndex + 1 : 0;
     const versionSegment: Segment = {
-      icon: '🏷 ',
+      icon: '',
       label: '',
-      value: `opencode ${version}`,
-      fg: this.config.colors.model.fg,
-      bg: this.config.colors.model.bg,
+      value: version,
+      fg: this.config.colors.version.fg,
+      bg: this.config.colors.version.bg,
     };
     return [
       ...withoutVersion.slice(0, insertAt),

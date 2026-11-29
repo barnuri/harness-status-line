@@ -39,7 +39,7 @@ A Bun/TypeScript status line for coding-agent harnesses — not Claude Code only
 |---|---|---|
 | **📁 folder** | Blue bg | Current working directory basename |
 | **🤖 model** | Purple bg | Current model. |
-| **🏷 opencode vN.N.N** | Purple bg | Harness version in its own chip after the model. The harness label is `claude`, `copilot`, or `cursor` for stdin renderers. |
+| **vN.N.N** | Cyan bg | Harness version in its own chip after the model. |
 | **ctx: N% · used/total** | Green/Yellow/Red bg | Context window usage % plus the absolute size in tokens (`0.42M/1M`, both scaled to one unit) — turns yellow >60%, red >80% |
 | **session: N%** | Cyan/Yellow/Red bg | Remaining session quota % — turns yellow <50%, red <20% |
 | **week: N%** | Cyan/Yellow/Red bg | Remaining weekly quota % |
@@ -194,6 +194,24 @@ The capture below predates three changes: the rename (it shows the old command n
 
 PR, review and plan-mode rows appear the same way when a turn produces them. The plugin tests cover the PR row (`acme/web#42`).
 
+### Colors
+
+Chip colors use RGB `fg` and `bg` values under `colors` in `~/.config/harness-status-line/config.json`.
+The version chip has its own entry, `colors.version`, with the same shape as `colors.model`:
+
+```json
+{
+  "colors": {
+    "version": {
+      "bg": [14, 116, 144],
+      "fg": [248, 250, 252]
+    }
+  }
+}
+```
+
+Change either RGB tuple with `config set colors.version.bg 14,116,144` or `config set colors.version.fg 248,250,252`.
+
 #### How it works
 
 | Event | What the mod does |
@@ -240,7 +258,7 @@ Add this to `~/.cursor/cli-config.json`:
 | worktree | `worktree.name` | Omitted when absent, or when the name equals the folder basename. |
 | slug | `session_id` → `~/.claude/session-slugs/<id>` | Falls back to `session_name` when no slug file exists. |
 | model | `model.display_name` | Appends `param_summary` and ` · max` when `max_mode` is true. |
-| harness version | `version` or cached `cursor-agent --version` | Shown as `🏷 cursor vN.N.N`. Hide with `config set segments.version false`. |
+| harness version | `version` or cached `cursor-agent --version` | Shown as `vN.N.N`. Hide with `config set segments.version false`. |
 | vim | `vim.mode` | `NORMAL` / `INSERT`. Omitted when vim mode is off. |
 | ctx | `context_window.used_percentage` | Falls back to `remaining_percentage` when used is null. Turns yellow >60%, red >80%. |
 | autorun | `autorun` | Shown as `autorun: on` only when `true`. |
@@ -300,7 +318,7 @@ Note `refreshInterval` is in **seconds** here (Copilot CLI's own convention), un
 |---|---|---|
 | folder | `cwd` / `workspace.current_dir` | Basename only. |
 | model | `model.display_name` | Falls back to `model.id`. |
-| harness version | `version` or cached `copilot --version` | Shown as `🏷 copilot vN.N.N`. Hide with `config set segments.version false`. |
+| harness version | `version` or cached `copilot --version` | Shown as `vN.N.N`. Hide with `config set segments.version false`. |
 | ctx | `context_window.current_context_used_percentage` | Shows the current fill percentage only. Values above 100 are interpreted as tenths of a percent (`813` → `81%`). Copilot's `current_context_tokens` is cumulative session usage, so it is not shown against the context limit. |
 | cost | `ai_used.total_nano_aiu` | AI credits converted to USD (1 credit = $0.01) and shown as `$X.XX session`, like Claude Code. Omitted when `ai_used` is absent. |
 | quota | Copilot GitHub CLI `premium_interactions` entitlement or `assistant.usage` cache | Shows the most-used finite plan quota as `% used · reset in …`. Never sourced from llm-hub. |
@@ -402,7 +420,7 @@ looks for `tui.ts` in it. The line renders full width at the bottom of the app (
 | git branch | derived from the folder by the shared parser |
 | ghx profile | `ghx ghx current` run in the folder by the shared parser; hidden when [ghx](https://github.com/barnuri/ghx) is not installed or no profile matches |
 | model | the newest assistant message's model, else the prompt's selected model, named from `context.data.location.model.list()` |
-| harness version | `context.app.version` | Shown in its own `🏷 opencode vN.N.N` chip after the model, including at startup. Omitted for invalid values or when `segments.version` is false. |
+| harness version | `context.app.version` | Shown in its own `vN.N.N` chip after the model, including at startup. Omitted for invalid values or when `segments.version` is false. |
 | context % / size | that message's `tokens` (input + output + reasoning + cache) against the model's `limit.context` |
 | session cost | `context.data.session.cost(sessionID)` |
 | auth, rate limits | `~/.claude/usage-snapshot.json` |

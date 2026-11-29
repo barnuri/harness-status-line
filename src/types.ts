@@ -313,6 +313,7 @@ export interface SegmentColorMap {
   readonly git: SegmentColorConfig;
   readonly ghx: SegmentColorConfig;
   readonly model: SegmentColorConfig;
+  readonly version: SegmentColorConfig;
   readonly ctxHealthy: SegmentColorConfig;
   readonly ctxWarning: SegmentColorConfig;
   readonly ctxCritical: SegmentColorConfig;
