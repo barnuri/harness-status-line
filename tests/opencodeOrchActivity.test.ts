@@ -37,7 +37,7 @@ describe('OrchStateReader.read()', () => {
   it('counts nodes of the session runs and the loops and monitors those runs own', () => {
     expect(reader().read('ses-me')).toEqual({
       running: 2,
-      done: 1,
+      undone: 3,
       total: 4,
       loops: 1,
       monitors: 1,
@@ -51,7 +51,7 @@ describe('OrchStateReader.read()', () => {
 
   it('counts a skipped node as finished', () => {
     write('runs', 'r-skip', { status: 'running', title: 'Skip', coordinator: { session_id: 'ses-skip' }, nodes: [node('done'), node('skipped'), node('running')] });
-    expect(reader().read('ses-skip')).toMatchObject({ running: 1, done: 2, total: 3 });
+    expect(reader().read('ses-skip')).toMatchObject({ running: 1, undone: 1, total: 3 });
   });
 
   it('is null for a session with no running run', () => {
@@ -60,7 +60,7 @@ describe('OrchStateReader.read()', () => {
 
   it('still shows a running run between nodes, with 0 nodes running', () => {
     write('runs', 'r-between', { status: 'running', title: 'Between', coordinator: { session_id: 'ses-between' }, nodes: [node('done'), node('waiting')] });
-    expect(reader().read('ses-between')).toMatchObject({ running: 0, done: 1, total: 2, runTitle: 'Between' });
+    expect(reader().read('ses-between')).toMatchObject({ running: 0, undone: 1, total: 2, runTitle: 'Between' });
   });
 
   it('does not show a run that another session coordinates, even when this session owns one of its nodes', () => {
@@ -123,11 +123,11 @@ describe('OpencodeActivityTracker.agents()', () => {
 
 describe('ActivitySegment.buildOrch() and buildRun()', () => {
   const colors = ConfigManager.DEFAULT_CONFIG.colors;
-  const work = { running: 3, done: 2, total: 6, loops: 0, monitors: 0, runTitle: null };
+  const work = { running: 3, undone: 4, total: 6, loops: 0, monitors: 0, runTitle: null };
 
   it('shows the node counts with the running colors', () => {
     const seg = new ActivitySegment().buildOrch(work, colors, 0);
-    expect(seg.value).toBe('orch: 3 running, 2/6 done');
+    expect(seg.value).toBe('orch: 3 running, 4/6');
     expect(seg.fg).toBe(colors.activityRunning.fg);
   });
 

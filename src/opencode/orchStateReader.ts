@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { nodeProgress } from '/Users/barnu/sandbox/private/orch-skill/src/shared/node-progress.ts';
 import { isRecord } from '../shared/isRecord.ts';
 import type { OrchWork } from './types.ts';
 
@@ -32,10 +33,11 @@ export class OrchStateReader {
     }
     const mine = new Set(runs.map(([id]) => id));
     const [id, state] = runs[0] ?? [];
+    const progress = nodeProgress(nodes.map((node) => ({ status: String(node.status ?? '') })));
     return {
       running,
-      done: nodes.filter((node) => node.status === 'done' || node.status === 'skipped').length,
-      total: nodes.length,
+      undone: progress.undone,
+      total: progress.total,
       loops: this.countOwned(OrchStateReader.LOOPS, mine),
       monitors: this.countOwned(OrchStateReader.WATCHES, mine),
       runTitle: this.title(state, id),

@@ -8,7 +8,7 @@
         "skipLibCheck": true,
         "noUncheckedIndexedAccess": true,
         "outDir": "dist",
-        "rootDir": ".",
+        "rootDir": "..",
         "allowImportingTsExtensions": true,
         "types": [
             "bun"

@@ -33,7 +33,7 @@ export interface OpencodeModel {
 /** The orch work of one session: nodes of its running runs, plus the loops and monitors those runs own. */
 export interface OrchWork {
   readonly running: number;
-  readonly done: number;
+  readonly undone: number;
   readonly total: number;
   readonly loops: number;
   readonly monitors: number;

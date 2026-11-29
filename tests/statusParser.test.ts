@@ -1101,7 +1101,7 @@ describe('buildSegments() — Copilot shared state parity', () => {
   });
 
   it('builds every optional concept once for opencode and stdin payloads', () => {
-    const orch = { read: () => ({ running: 2, done: 1, total: 4, loops: 1, monitors: 1, runTitle: 'parity run' }) } as OrchStateReader;
+    const orch = { read: () => ({ running: 2, undone: 3, total: 4, loops: 1, monitors: 1, runTitle: 'parity run' }) } as OrchStateReader;
     const jobs = { read: () => ({ bgCount: 1, bgOldest: { text: 'bun test', startedMs: Date.now() - 5_000 }, subCount: 2, subFirst: { text: 'reviewer', startedMs: Date.now() - 2_000 } }) } as OpencodeJobReader;
     const schedules = { read: () => ({
       automations: { count: 2, nextDueMs: Date.now() + 60_000, failed: 1 },
