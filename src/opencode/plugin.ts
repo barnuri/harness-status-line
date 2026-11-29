@@ -35,7 +35,7 @@ type PluginContext = OpencodeTuiSlice & {
  * it reads opencode's state, runs `segmentsCli.ts` in a fresh process and draws the segments it returns,
  * so edits to the status logic apply without restarting opencode. Only this file and the renderer need a restart.
  */
-class OpencodeStatusLinePlugin {
+export class OpencodeStatusLinePlugin {
   // Replaces the prompt footer row so the line gets the full width below the prompt.
   private static readonly PLACEMENTS: ReadonlyArray<Pick<SlotClaim, 'append' | 'replace'>> = [
     { replace: 'prompt.footer' },
@@ -152,22 +152,39 @@ class OpencodeStatusLinePlugin {
   private renderSafely(sessionId: string | undefined): JSX.Element | null {
     try {
       const current = this.currentSegments(sessionId);
-      return this.renderer.render([...this.liveSegments(sessionId), ...this.startupVersionSegments(current), ...current]);
+      return this.renderer.render([...this.liveSegments(sessionId), ...this.versionedSegments(current)]);
     } catch (err) {
       this.logFailure(err);
       return null;
     }
   }
 
-  private startupVersionSegments(current: ReadonlyArray<Segment>): Segment[] {
-    if (current.some((segment) => segment.icon === '🤖 ' || /^opencode v\d+\.\d+\.\d+/.test(segment.value))) {
-      return [];
-    }
+  private versionedSegments(current: ReadonlyArray<Segment>): Segment[] {
     const version = formatHarnessVersion(this.context.app?.version) || this.harnessVersionReader.read('opencode');
     if (!version) {
-      return [];
+      return [...current];
     }
-    return [{ icon: '', label: '', value: `opencode ${version}`, fg: this.config.colors.model.fg, bg: this.config.colors.model.bg }];
+
+    const modelIndex = current.findIndex((segment) => segment.icon === '🤖 ');
+    if (modelIndex >= 0) {
+      return current.map((segment, index) => index === modelIndex
+        ? {
+            ...segment,
+            value: segment.value.replace(/\s+v+\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/, ''),
+            trimSuffix: ` ${version}`,
+          }
+        : segment);
+    }
+    const versionIndex = current.findIndex((segment) => segment.icon === '' && formatHarnessVersion(segment.value) === version);
+    if (versionIndex >= 0) {
+      return current.map((segment, index) => index === versionIndex
+        ? { ...segment, value: `opencode ${version}` }
+        : segment);
+    }
+    return [
+      { icon: '', label: '', value: `opencode ${version}`, fg: this.config.colors.model.fg, bg: this.config.colors.model.bg },
+      ...current,
+    ];
   }
 
   // Computed in this process, not in segmentsCli, so the spinner advances every frame instead of every rebuild.
