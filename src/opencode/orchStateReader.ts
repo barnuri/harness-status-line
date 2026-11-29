@@ -36,7 +36,7 @@ export class OrchStateReader {
     const progress = nodeProgress(nodes.map((node) => ({ status: String(node.status ?? '') })));
     return {
       running,
-      undone: progress.undone,
+      handled: progress.handled,
       total: progress.total,
       loops: this.countOwned(OrchStateReader.LOOPS, mine),
       monitors: this.countOwned(OrchStateReader.WATCHES, mine),
