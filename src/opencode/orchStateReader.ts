@@ -34,7 +34,7 @@ export class OrchStateReader {
     const [id, state] = runs[0] ?? [];
     return {
       running,
-      done: nodes.filter((node) => node.status === 'done').length,
+      done: nodes.filter((node) => node.status === 'done' || node.status === 'skipped').length,
       total: nodes.length,
       loops: this.countOwned(OrchStateReader.LOOPS, mine),
       monitors: this.countOwned(OrchStateReader.WATCHES, mine),

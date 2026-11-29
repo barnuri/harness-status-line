@@ -49,6 +49,11 @@ describe('OrchStateReader.read()', () => {
     expect(reader().read('ses-herdr')?.runTitle).toBe('Herdr coordinator');
   });
 
+  it('counts a skipped node as finished', () => {
+    write('runs', 'r-skip', { status: 'running', title: 'Skip', coordinator: { session_id: 'ses-skip' }, nodes: [node('done'), node('skipped'), node('running')] });
+    expect(reader().read('ses-skip')).toMatchObject({ running: 1, done: 2, total: 3 });
+  });
+
   it('is null for a session with no running run', () => {
     expect(reader().read('ses-nobody')).toBeNull();
   });
