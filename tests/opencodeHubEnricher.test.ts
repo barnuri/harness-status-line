@@ -64,6 +64,30 @@ describe('OpencodeHubEnricher', () => {
     expect(result.session_name).toBe('enriched');
   });
 
+  it('preserves the concrete Copilot model id for direct quota routing', async () => {
+    const fake = recordingEnricher();
+    const enricher = new OpencodeHubEnricher({}, fake);
+
+    await enricher.apply({ ...HUB_INPUT, modelId: 'copilot/claude-sonnet-5-5', model: 'claude-sonnet-5-5 · copilot · $2/$10' }, BASE_STATUS);
+
+    expect(fake.seen[0]?.model).toEqual({
+      id: 'copilot/claude-sonnet-5-5',
+      display_name: 'claude-sonnet-5-5 · copilot · $2/$10',
+    });
+  });
+
+  it('preserves a non-Copilot hub profile for hub quota routing', async () => {
+    const fake = recordingEnricher();
+    const enricher = new OpencodeHubEnricher({}, fake);
+
+    await enricher.apply({ ...HUB_INPUT, modelId: 'llama-swap/qwen3.6-35b', model: 'qwen3.6-35b · llama-swap' }, BASE_STATUS);
+
+    expect(fake.seen[0]?.model).toEqual({
+      id: 'llama-swap/qwen3.6-35b',
+      display_name: 'qwen3.6-35b · llama-swap',
+    });
+  });
+
   it('drops a zero session cost and keeps a real one', async () => {
     const fake = recordingEnricher();
     const enricher = new OpencodeHubEnricher({}, fake);

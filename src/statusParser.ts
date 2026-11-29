@@ -217,16 +217,21 @@ export class StatusParser {
     }
 
     if (visibility.background) {
+      const jobs = status.harness === 'opencode' || this.isCopilotCliPayload(status) ? this.jobReader.read(sessionId) : null;
       const counts = this.backgroundReader.read(sessionId, status.transcript_path);
       const background = this.backgroundSegment.build({
         ...counts,
+        commands: jobs && jobs.bgCount > 0 ? 0 : counts.commands,
+        agents: jobs && jobs.subCount > 0 ? 0 : counts.agents,
         loops: (counts.loops ?? 0) + (orch?.loops ?? 0),
         monitors: counts.monitors + (orch?.monitors ?? 0),
       }, colors);
       if (background) {
         segments.push(background);
       }
-      segments.push(...this.jobSegment.build(this.jobReader.read(sessionId), colors));
+      if (jobs) {
+        segments.push(...this.jobSegment.build(jobs, colors));
+      }
     }
 
     if (visibility.workflow && this.extractWorkflowActive(status)) {

@@ -94,11 +94,16 @@ export class LlmHubEnricher {
         : undefined;
     // Quota is Copilot-only. A Smart Auto session shows it once it has used a Copilot model; a Smart Auto session with none has no Copilot seat to report.
     const copilotSession = isHub && status.session_id !== undefined && store.wasCopilotUsed(status.session_id);
-    if (ownQuotaProfile !== undefined && !status.copilot_quota) {
+    if (status.harness === 'opencode') {
+      const profile = ownQuotaProfile ?? (isCopilot || copilotSession ? LlmHubEnricher.COPILOT_PROFILE : undefined);
+      if (profile && !status.copilot_quota) {
+        const quota = await this.resolveProfileUsage(client, store, profile, nowMs);
+        result = quota ? { ...result, copilot_quota: quota, rate_limits: undefined } : result;
+      }
+    } else if (ownQuotaProfile !== undefined && !status.copilot_quota) {
       const quota = await this.resolveProfileUsage(client, store, ownQuotaProfile, nowMs);
       result = quota ? { ...result, copilot_quota: quota, rate_limits: undefined } : result;
     } else if (isCopilot || copilotSession) {
-      // Copilot quota comes only from Copilot. The hub still supplies model selection and pricing.
       result = this.copilotQuota.applyForCopilotRoute({ ...result, copilot_quota: undefined, rate_limits: undefined }, nowMs);
     }
     const today = await this.resolveTodayCost(client, store, nowMs);
@@ -109,7 +114,7 @@ export class LlmHubEnricher {
 
   // A session started on another profile's model (for example llmgw/...) shows that profile's quota, and nothing else from the hub.
   private async applyOwnProfileQuota(status: StatusJSON, baseUrl: string, profile: string, nowMs: number): Promise<StatusJSON> {
-    if (profile === LlmHubEnricher.COPILOT_PROFILE) {
+    if (profile === LlmHubEnricher.COPILOT_PROFILE && status.harness !== 'opencode') {
       return this.copilotQuota.applyForCopilotRoute({ ...status, copilot_quota: undefined, rate_limits: undefined }, nowMs);
     }
     if (status.copilot_quota) {

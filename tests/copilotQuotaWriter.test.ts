@@ -17,6 +17,21 @@ describe('CopilotQuotaWriter', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
+  it('recovers a stale lock before writing', () => {
+    const lock = `${file}.lock`;
+    fs.writeFileSync(lock, 'dead-owner');
+    fs.utimesSync(lock, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+
+    expect(new CopilotQuotaWriter(file).write({
+      premium_interactions: {
+        isUnlimitedEntitlement: false,
+        entitlementRequests: 300,
+        usedRequests: 100,
+        remainingPercentage: 66.7,
+      },
+    }, 1_000)).toBe(true);
+  });
+
   it('writes finite quota snapshots with usage and reset metadata', () => {
     const writer = new CopilotQuotaWriter(file);
     const resetDate = '2026-10-01T00:00:00.000Z';

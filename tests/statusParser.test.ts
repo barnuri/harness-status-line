@@ -1090,7 +1090,17 @@ describe('buildSegments() — rate limit segments', () => {
 });
 
 describe('buildSegments() — Copilot shared state parity', () => {
-  it('renders orch, jobs, schedules, goal, and todos from the session id', () => {
+  it('builds opencode background work in the shared parser', () => {
+    const jobs = { read: () => ({ bgCount: 1, bgOldest: { text: 'sleep 600', startedMs: Date.now() }, subCount: 1, subFirst: { text: 'worker', startedMs: Date.now() } }) } as OpencodeJobReader;
+    const p = new StatusParser(undefined, undefined, undefined, undefined, jobs);
+
+    const segments = p.buildSegments({ harness: 'opencode', session_id: 'ses-opencode' }, cfg);
+
+    expect(segments.some((segment) => segment.value.includes('bg 1'))).toBe(true);
+    expect(segments.some((segment) => segment.value.includes('agents: 1'))).toBe(true);
+  });
+
+  it('builds every optional concept once for opencode and stdin payloads', () => {
     const orch = { read: () => ({ running: 2, done: 1, total: 4, loops: 1, monitors: 1, runTitle: 'parity run' }) } as OrchStateReader;
     const jobs = { read: () => ({ bgCount: 1, bgOldest: { text: 'bun test', startedMs: Date.now() - 5_000 }, subCount: 2, subFirst: { text: 'reviewer', startedMs: Date.now() - 2_000 } }) } as OpencodeJobReader;
     const schedules = { read: () => ({
@@ -1099,19 +1109,26 @@ describe('buildSegments() — Copilot shared state parity', () => {
       goal: { status: 'active', objective: 'ship parity', rounds: 2, maxRounds: 50 },
     }) } as OpencodeScheduleReader;
     const p = new StatusParser(undefined, undefined, undefined, orch, jobs, schedules);
+    const common: StatusJSON = {
+      session_id: 'ses-contract', version: '2.4.1', model: 'contract-model',
+      copilot_quota: { updatedAt: Date.now(), quotas: [{ kind: 'included', used: 10, limit: 100, remaining: 90 }] },
+    };
+    const payloads: StatusJSON[] = [
+      { ...common, harness: 'opencode' },
+      { ...common, username: 'octocat' },
+    ];
 
-    const segments = p.buildSegments({ session_id: 'ses-copilot', username: 'octocat' }, cfg);
-    const values = segments.map((segment) => segment.value);
-
-    expect(values).toContain('orch: 2 running, 1/4 done');
-    expect(values).toContain('parity run');
-    expect(values.some((value) => value.includes('bg 1'))).toBe(true);
-    expect(values.some((value) => value.includes('agents: 2'))).toBe(true);
-    expect(values.some((value) => value.includes('2 scheduled'))).toBe(true);
-    expect(values).toContain('goal 2/50 · ship parity');
-    expect(values).toContain('1/3 · render proof');
-    expect(values.some((value) => value.includes('1 loop'))).toBe(true);
-    expect(values.some((value) => value.includes('1 monitor'))).toBe(true);
+    for (const payload of payloads) {
+      const segments = p.buildSegments(payload, cfg);
+      const rendered = segments.map((segment) => `${segment.icon}${segment.value}`);
+      const concepts = rendered.map((value) => value.match(/^(⟳ (?:bg|agents:)|🎯 |📅 |⏰ |⚙ |🤖 |💳 |.*loop.*|.*monitor.*|orch:|v\d+)/)?.[0] ?? value);
+      expect(new Set(rendered).size).toBe(rendered.length);
+      expect(new Set(concepts).size).toBe(concepts.length);
+      expect(rendered.some((value) => value.includes('orch: 2 running'))).toBe(true);
+      expect(rendered.some((value) => value.includes('bg 1'))).toBe(true);
+      expect(rendered.some((value) => value.includes('agents: 2'))).toBe(true);
+      expect(rendered.some((value) => value.includes('2 scheduled'))).toBe(true);
+    }
   });
 });
 

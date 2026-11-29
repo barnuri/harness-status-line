@@ -455,6 +455,10 @@ band). It is not enabled by default.
 
 ## Development
 
+### Adding a chip
+
+Build each chip once in `src/shared`. Compose it in each harness entry point. Extend the segment contract test so duplicate icon/value pairs and concept keys fail for opencode and stdin payloads.
+
 ```bash
 # Run with test data
 echo '{"model":"claude-sonnet-4-6","cwd":"/tmp","context_window":{"percentage":42,"tokens":85000},"rate_limits":{"session":{"used":50,"limit":100}}}' \

@@ -51,7 +51,7 @@ describe('CopilotQuotaReader', () => {
     });
   });
 
-  it('returns null for missing, malformed, or stale data', () => {
+  it('returns null for missing, malformed, or explicitly stale data', () => {
     expect(new CopilotQuotaReader(file).read(10_000)).toBeNull();
 
     fs.writeFileSync(file, '{invalid', 'utf8');
@@ -59,6 +59,15 @@ describe('CopilotQuotaReader', () => {
 
     write({ updatedAt: 1_000, quotas: [{ id: 'quota', remainingPercentage: 50 }] });
     expect(new CopilotQuotaReader(file, 100).read(1_101)).toBeNull();
+  });
+
+  it('keeps an old snapshot until its reset period ends by default', () => {
+    write({
+      updatedAt: 1_000,
+      quotas: [{ id: 'quota', remainingPercentage: 50, resetDate: '2026-12-01T00:00:00Z' }],
+    });
+
+    expect(new CopilotQuotaReader(file).read(Date.parse('2026-11-29T00:00:00Z'))?.quotas).toHaveLength(1);
   });
 
   it('rejects future timestamps', () => {

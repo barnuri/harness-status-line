@@ -8,6 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 
@@ -16,6 +17,7 @@ export class CopilotQuotaWriter {
     process.env.COPILOT_HOME ?? join(homedir(), ".copilot"),
     "harness-status-line-quota.json",
   );
+  static LOCK_MAX_AGE_MS = 15_000;
 
   constructor(filePath = CopilotQuotaWriter.FILE_PATH) {
     this.filePath = filePath;
@@ -218,9 +220,25 @@ export class CopilotQuotaWriter {
         }
       }
       if (error instanceof Error && "code" in error && error.code === "EEXIST") {
+        if (this.#isStaleLock()) {
+          try {
+            unlinkSync(this.lockPath);
+          } catch {
+            return null;
+          }
+          return this.#acquireLock();
+        }
         return null;
       }
       throw error;
+    }
+  }
+
+  #isStaleLock() {
+    try {
+      return Date.now() - statSync(this.lockPath).mtimeMs > CopilotQuotaWriter.LOCK_MAX_AGE_MS;
+    } catch {
+      return false;
     }
   }
 

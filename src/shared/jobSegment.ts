@@ -28,7 +28,11 @@ export class JobSegment {
 
   private value(label: string, count: number, item: JobItem | null, max: number, nowMs: number): string {
     if (!item) { return `${label} ${count}`; }
-    const text = item.text.replace(/\s+/g, ' ').trim().slice(0, max);
+    const normalized = item.text.replace(/\s+/g, ' ').trim();
+    const isBackgroundCommand = label === 'bg';
+    const text = normalized.length > max
+      ? isBackgroundCommand ? `…${normalized.slice(-max + 1)}` : normalized.slice(0, max)
+      : normalized;
     return `${label} ${count} ${text} ${JobSegment.age(nowMs - item.startedMs)}`.replace(/\s+/g, ' ');
   }
 }

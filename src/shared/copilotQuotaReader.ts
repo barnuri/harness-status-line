@@ -5,18 +5,17 @@ import type { CopilotQuotaEntry, CopilotQuotaState } from '../types.ts';
 import { isRecord } from './isRecord.ts';
 
 export class CopilotQuotaReader {
-  private static readonly DEFAULT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
   private static readonly DEFAULT_FILE_PATH = path.join(
     process.env['COPILOT_HOME'] ?? path.join(os.homedir(), '.copilot'),
     'harness-status-line-quota.json',
   );
 
   private readonly filePath: string;
-  private readonly maxAgeMs: number;
+  private readonly maxAgeMs: number | undefined;
 
   constructor(filePath?: string, maxAgeMs?: number) {
     this.filePath = filePath ?? CopilotQuotaReader.DEFAULT_FILE_PATH;
-    this.maxAgeMs = maxAgeMs ?? CopilotQuotaReader.DEFAULT_MAX_AGE_MS;
+    this.maxAgeMs = maxAgeMs;
   }
 
   read(nowMs: number = Date.now()): CopilotQuotaState | null {
@@ -26,13 +25,16 @@ export class CopilotQuotaReader {
     }
 
     const state = this.parseState(raw);
-    if (!state || nowMs - state.updatedAt > this.maxAgeMs || state.updatedAt > nowMs) {
+    if (!state || state.updatedAt > nowMs) {
       return null;
     }
 
     const quotas = state.quotas.filter((quota) =>
       quota.resetDate === undefined || Date.parse(quota.resetDate) > nowMs,
     );
+    if (this.maxAgeMs !== undefined && nowMs - state.updatedAt > this.maxAgeMs) {
+      return null;
+    }
     return quotas.length > 0 ? { ...state, quotas } : null;
   }
 

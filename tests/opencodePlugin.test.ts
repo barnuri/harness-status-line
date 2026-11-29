@@ -21,6 +21,11 @@ function versioned(current: Segment[], appVersion = '2.4.1', visible = true): Se
 }
 
 describe('opencode plugin version chip', () => {
+  it('claims one footer without appending a second copy', () => {
+    const placements = (OpencodeStatusLinePlugin as unknown as { PLACEMENTS: ReadonlyArray<{ append?: string; replace?: string }> }).PLACEMENTS;
+    expect(placements).toEqual([{ replace: 'prompt.footer' }]);
+  });
+
   it('shows the version at startup without a model', () => {
     const segments = versioned([segment('keystone', '📁 ')]);
     expect(segments.map((item) => item.value)).toContain('v2.4.1');

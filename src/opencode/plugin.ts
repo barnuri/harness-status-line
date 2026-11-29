@@ -5,13 +5,6 @@ import { jsx } from '@opentui/solid/jsx-runtime';
 import type { JSX } from '@opentui/solid/jsx-runtime';
 import { OpencodeStateReader } from './opencodeStateReader.ts';
 import { OpencodeStatusRenderer } from './opencodeStatusRenderer.ts';
-import { OpencodeActivityTracker } from './activityTracker.ts';
-import { ActivitySegment } from '../shared/activitySegment.ts';
-import { OpencodeJobReader } from './jobStateReader.ts';
-import { JobSegment } from '../shared/jobSegment.ts';
-import { OpencodeScheduleReader } from './scheduleStateReader.ts';
-import { ScheduleSegment } from '../shared/scheduleSegment.ts';
-import { BackgroundTaskSegment } from '../shared/backgroundTaskSegment.ts';
 import { HarnessVersionReader, formatHarnessVersion } from '../shared/harnessVersion.ts';
 import { ConfigManager } from '../configManager.ts';
 import type { ActivityState, Config, Segment } from '../types.ts';
@@ -39,7 +32,6 @@ export class OpencodeStatusLinePlugin {
   // Replaces the prompt footer row so the line gets the full width below the prompt.
   private static readonly PLACEMENTS: ReadonlyArray<Pick<SlotClaim, 'append' | 'replace'>> = [
     { replace: 'prompt.footer' },
-    { append: 'home.footer' },
   ];
   /** Each rebuild starts a process: at most one every 2 seconds. */
   private static readonly REBUILD_INTERVAL_MS = 2_000;
@@ -53,13 +45,6 @@ export class OpencodeStatusLinePlugin {
   private readonly stateReader = new OpencodeStateReader();
   private readonly renderer = new OpencodeStatusRenderer();
   private readonly harnessVersionReader = new HarnessVersionReader();
-  private readonly activitySegment = new ActivitySegment();
-  private readonly backgroundSegment = new BackgroundTaskSegment();
-  private readonly jobReader = new OpencodeJobReader();
-  private readonly jobSegment = new JobSegment();
-  private readonly scheduleReader = new OpencodeScheduleReader();
-  private readonly scheduleSegment = new ScheduleSegment();
-  private readonly activityTracker: OpencodeActivityTracker;
   private readonly config: Config = new ConfigManager().load();
   private readonly revision: RevisionStore;
 
@@ -70,32 +55,11 @@ export class OpencodeStatusLinePlugin {
   private running = false;
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
   private pollTimer: ReturnType<typeof setInterval> | undefined;
-  private activityTimer: ReturnType<typeof setInterval> | undefined;
-  private stopActivityListen: (() => void) | undefined;
-  private shownLive: string | null = null;
 
   // The host's store is the reactive source: a signal from this repo's own solid-js copy is not tracked by the host.
   constructor(private readonly context: PluginContext) {
     this.revision = context.storage.memory('harness-status-line', { initial: { revision: 0 } });
     this.segments = this.readCache();
-    this.activityTracker = new OpencodeActivityTracker(context);
-    this.stopActivityListen = this.activityTracker.start();
-    // Redraws each spinner frame while the session works or orch runs, and once on every state change otherwise.
-    this.activityTimer = setInterval(() => {
-      try {
-        const routeId = this.activityTracker.routeSessionId();
-        const activity = this.activityTracker.current(routeId);
-        const orch = this.activityTracker.orch(routeId);
-        const shown = JSON.stringify([activity, orch, this.jobReader.read(routeId), this.scheduleReader.read(routeId)]);
-        const changed = shown !== this.shownLive;
-        this.shownLive = shown;
-        if (changed || orch || (activity && ActivitySegment.isAnimated(activity))) {
-          this.bumpRevision();
-        }
-      } catch {
-        /* the spinner must never break the TUI */
-      }
-    }, ActivitySegment.FRAME_MS);
     // Poll the selected model so changes invoked by commands such as `/model` are detected
     // even when the host does not re-render the slot immediately. Lightweight: checks every 300ms.
     this.pollTimer = setInterval(() => {
@@ -143,16 +107,14 @@ export class OpencodeStatusLinePlugin {
       if (this.pollTimer) {
         clearInterval(this.pollTimer);
       }
-      clearInterval(this.activityTimer);
-      this.stopActivityListen?.();
       releases.forEach((release) => release());
     };
   }
 
   private renderSafely(sessionId: string | undefined): JSX.Element | null {
     try {
-      const current = this.currentSegments(sessionId);
-      return this.renderer.render([...this.liveSegments(sessionId), ...this.versionedSegments(current)]);
+      const current = this.versionedSegments(this.currentSegments(sessionId));
+      return this.renderer.render(current);
     } catch (err) {
       this.logFailure(err);
       return null;
@@ -188,55 +150,6 @@ export class OpencodeStatusLinePlugin {
       ...withoutVersion.slice(0, insertAt),
       versionSegment,
       ...withoutVersion.slice(insertAt),
-    ];
-  }
-
-  // Computed in this process, not in segmentsCli, so the spinner advances every frame instead of every rebuild.
-  // Activity and orch come first, then the counts of running agents, loops and monitors. Each shows only when set.
-  private liveSegments(sessionId: string | undefined): Segment[] {
-    const id = sessionId ?? this.activityTracker.routeSessionId();
-    const { colors } = this.config;
-    const segments: Segment[] = [];
-    const activity = this.activityTracker.current(id);
-    const orch = this.activityTracker.orch(id);
-    if (this.config.segments.activity) {
-      if (activity) {
-        segments.push(this.activitySegment.build(activity, colors));
-      }
-      if (orch) {
-        segments.push(this.activitySegment.buildOrch(orch, colors));
-        if (orch.runTitle) {
-          segments.push(this.activitySegment.buildRun(orch.runTitle, colors));
-        }
-      }
-    }
-    if (this.config.segments.background) {
-      const counts = this.backgroundSegment.build(
-        { commands: 0, agents: 0, monitors: orch?.monitors ?? 0, loops: orch?.loops ?? 0 },
-        colors,
-      );
-      if (counts) {
-        segments.push(counts);
-      }
-      segments.push(...this.jobSegment.build(this.jobReader.read(id), colors));
-    }
-    segments.push(...this.scheduleSegments(id));
-    return segments;
-  }
-
-  // Scheduled automations, the /goal and the todo list of the session, each behind its own toggle.
-  private scheduleSegments(sessionId: string | undefined): Segment[] {
-    const { colors, segments: toggles } = this.config;
-    if (!toggles.automations && !toggles.goals && !toggles.goal) {
-      return [];
-    }
-    const work = this.scheduleReader.read(sessionId);
-    const goal = this.scheduleSegment.buildGoal(work.goal, colors, toggles.goal);
-    const goals = this.scheduleSegment.buildGoals(work.goals, colors, toggles.goals);
-    return [
-      ...this.scheduleSegment.buildAutomations(work.automations, colors, Date.now(), toggles.automations),
-      ...(goal ? [goal] : []),
-      ...(goals ? [goals] : []),
     ];
   }
 

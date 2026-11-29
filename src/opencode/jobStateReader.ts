@@ -27,8 +27,15 @@ export class OpencodeJobReader {
   private static readonly FAMILY =
     'WITH RECURSIVE family(id) AS (SELECT ?1 UNION SELECT s.id FROM session_v2 s JOIN family f ON s.parent_id = f.id)';
   private static readonly BG_SQL = `${OpencodeJobReader.FAMILY}
-    SELECT title AS text, time_created AS started FROM job
-    WHERE kind = 'shell' AND status = 'running' AND session_id IN (SELECT id FROM family) ORDER BY time_created`;
+    SELECT COALESCE((
+      SELECT COALESCE(json_extract(p.data, '$.state.input.description'), json_extract(p.data, '$.state.input.command'))
+      FROM part p
+      WHERE p.session_id = job.session_id
+        AND json_extract(p.data, '$.tool') = 'bash'
+        AND json_extract(p.data, '$.state.input.command') = job.title
+      ORDER BY p.time_created DESC LIMIT 1
+    ), job.title) AS text, time_created AS started FROM job
+    WHERE kind = 'shell' AND status = 'running' AND session_id = ?1 ORDER BY time_created`;
   private static readonly SUB_SQL = `${OpencodeJobReader.FAMILY}
     SELECT COALESCE(title, slug) AS text, time_busy AS started FROM session_v2
     WHERE parent_id IS NOT NULL AND id IN (SELECT id FROM family) AND id <> ?1 AND time_archived IS NULL
