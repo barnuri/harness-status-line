@@ -9,6 +9,11 @@ import { SessionActivityReader } from './shared/sessionActivityReader.ts';
 import { ActivitySegment } from './shared/activitySegment.ts';
 import { BackgroundTaskReader } from './shared/backgroundTaskReader.ts';
 import { BackgroundTaskSegment } from './shared/backgroundTaskSegment.ts';
+import { OrchStateReader } from './opencode/orchStateReader.ts';
+import { OpencodeJobReader } from './opencode/jobStateReader.ts';
+import { JobSegment } from './shared/jobSegment.ts';
+import { OpencodeScheduleReader } from './opencode/scheduleStateReader.ts';
+import { ScheduleSegment } from './shared/scheduleSegment.ts';
 import { formatHarnessVersion, HarnessVersionReader } from './shared/harnessVersion.ts';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -64,14 +69,29 @@ export class StatusParser {
   private readonly activitySegment = new ActivitySegment();
   private readonly backgroundReader = new BackgroundTaskReader();
   private readonly backgroundSegment = new BackgroundTaskSegment();
+  private readonly orchReader: OrchStateReader;
+  private readonly jobReader: OpencodeJobReader;
+  private readonly jobSegment = new JobSegment();
+  private readonly scheduleReader: OpencodeScheduleReader;
+  private readonly scheduleSegment = new ScheduleSegment();
   private readonly payloadClassifier = new PayloadClassifier();
   private readonly harnessVersionReader = new HarnessVersionReader();
   private readonly quotaAmountFormat = new Intl.NumberFormat(StatusParser.QUOTA_LOCALE, { maximumFractionDigits: 0 });
 
-  constructor(autoModelReader?: CursorAutoModelReader, copilotEffortReader?: CopilotEffortReader, activityReader?: SessionActivityReader) {
+  constructor(
+    autoModelReader?: CursorAutoModelReader,
+    copilotEffortReader?: CopilotEffortReader,
+    activityReader?: SessionActivityReader,
+    orchReader?: OrchStateReader,
+    jobReader?: OpencodeJobReader,
+    scheduleReader?: OpencodeScheduleReader,
+  ) {
     this.autoModelReader = autoModelReader ?? new CursorAutoModelReader();
     this.copilotEffortReader = copilotEffortReader ?? new CopilotEffortReader();
     this.activityReader = activityReader ?? new SessionActivityReader();
+    this.orchReader = orchReader ?? new OrchStateReader();
+    this.jobReader = jobReader ?? new OpencodeJobReader();
+    this.scheduleReader = scheduleReader ?? new OpencodeScheduleReader();
   }
 
 
@@ -90,10 +110,18 @@ export class StatusParser {
     const segments: Segment[] = [];
     const { colors, segments: visibility, workDays, showAic } = config;
 
+    const sessionId = this.resolveSessionId(status);
+    const orch = sessionId ? this.orchReader.read(sessionId) : null;
     if (visibility.activity) {
-      const activity = status.activity ?? this.activityReader.read(this.resolveSessionId(status), status.transcript_path);
+      const activity = status.activity ?? this.activityReader.read(sessionId, status.transcript_path);
       if (activity) {
         segments.push(this.activitySegment.build(activity, colors));
+      }
+      if (orch) {
+        segments.push(this.activitySegment.buildOrch(orch, colors));
+        if (orch.runTitle) {
+          segments.push(this.activitySegment.buildRun(orch.runTitle, colors));
+        }
       }
     }
 
@@ -180,15 +208,33 @@ export class StatusParser {
     }
 
     if (visibility.background) {
-      const counts = this.backgroundReader.read(this.resolveSessionId(status), status.transcript_path);
-      const background = this.backgroundSegment.build(counts, colors);
+      const counts = this.backgroundReader.read(sessionId, status.transcript_path);
+      const background = this.backgroundSegment.build({
+        ...counts,
+        loops: (counts.loops ?? 0) + (orch?.loops ?? 0),
+        monitors: counts.monitors + (orch?.monitors ?? 0),
+      }, colors);
       if (background) {
         segments.push(background);
       }
+      segments.push(...this.jobSegment.build(this.jobReader.read(sessionId), colors));
     }
 
     if (visibility.workflow && this.extractWorkflowActive(status)) {
       segments.push({ icon: '⚙ ', label: 'workflow', value: 'active', fg: colors.workflow.fg, bg: colors.workflow.bg });
+    }
+
+    if (visibility.automations || visibility.goal || visibility.goals) {
+      const work = this.scheduleReader.read(sessionId);
+      segments.push(...this.scheduleSegment.buildAutomations(work.automations, colors, Date.now(), visibility.automations));
+      const goal = this.scheduleSegment.buildGoal(work.goal, colors, visibility.goal);
+      if (goal) {
+        segments.push(goal);
+      }
+      const goals = this.scheduleSegment.buildGoals(work.goals, colors, visibility.goals);
+      if (goals) {
+        segments.push(goals);
+      }
     }
 
     if (visibility.autorun && status.autorun === true) {

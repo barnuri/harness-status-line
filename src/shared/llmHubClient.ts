@@ -17,7 +17,6 @@ export class LlmHubClient {
   private static readonly SMART_AUTO_CURRENT_PATH = '/api/smart-auto/current';
   private static readonly MODELS_PATH = '/v1/models';
   private static readonly ONE_M_SUFFIX = /\[1m\]$/i;
-  private static readonly USAGE_PATH = '/api/copilot/usage';
   private static readonly TODAY_STATS_PATH = '/api/stats?range=today';
   private static readonly STATES: ReadonlyArray<LlmHubState> = ['selected', 'started', 'completed', 'rejected', 'cancelled'];
 
@@ -39,12 +38,6 @@ export class LlmHubClient {
       return null;
     }
     return this.parseDecisions(raw);
-  }
-
-  async fetchUsage(profile: string): Promise<CopilotQuotaState | null> {
-    const query = new URLSearchParams({ profile });
-    const raw = await this.get(`${LlmHubClient.USAGE_PATH}?${query.toString()}`);
-    return raw === null ? null : this.quotaReader.parseState(raw);
   }
 
   // Quota of a non-Copilot profile with its own usage source (for example llmgw, in USD). 'no-source' when the hub

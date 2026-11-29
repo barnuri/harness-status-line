@@ -3,6 +3,8 @@ import type { Server } from 'bun';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { CopilotQuotaEnricher } from '../src/shared/copilotQuotaEnricher.ts';
+import { CopilotQuotaReader } from '../src/shared/copilotQuotaReader.ts';
 import { LlmHubEnricher } from '../src/shared/llmHubEnricher.ts';
 import type { StatusJSON } from '../src/types.ts';
 
@@ -47,8 +49,11 @@ describe('LlmHubEnricher', () => {
     session_id: session,
     model: { id: 'hub/smart-auto-balance', display_name: 'hub/smart-auto-balance' },
   });
-  const enricher = (env: Record<string, string | undefined> = { ANTHROPIC_BASE_URL: baseUrl }): LlmHubEnricher =>
-    new LlmHubEnricher(env, dir);
+  const enricher = (env: Record<string, string | undefined> = { ANTHROPIC_BASE_URL: baseUrl }): LlmHubEnricher => {
+    const quotaFile = path.join(dir, 'copilot-quota.json');
+    fs.writeFileSync(quotaFile, JSON.stringify({ ...usageBody, source: 'assistant.usage' }));
+    return new LlmHubEnricher(env, dir, undefined, new CopilotQuotaEnricher(new CopilotQuotaReader(quotaFile)));
+  };
 
   beforeAll(() => {
     server = Bun.serve({
@@ -116,7 +121,8 @@ describe('LlmHubEnricher', () => {
 
     const result = await enricher().apply(alias, NOW);
 
-    expect(result.copilot_quota?.quotas[0]?.used).toBe(12_626);
+    expect(result.copilot_quota?.source).toBe('assistant.usage');
+    expect(usageCalls).toBe(0);
     expect(decisionCalls).toBe(0);
   });
 
@@ -129,7 +135,8 @@ describe('LlmHubEnricher', () => {
     const result = await enricher().apply(autoStatus(), NOW);
 
     expect(result.llm_hub_auto).toEqual({ model: 'copilot/claude-sonnet-5-5', complexity: 'medium', tier: 'fast', mode: 'auto' });
-    expect(result.copilot_quota?.quotas[0]?.used).toBe(12_626);
+    expect(result.copilot_quota?.source).toBe('assistant.usage');
+    expect(usageCalls).toBe(0);
   });
 
   it('sets the Auto pick for a tiered copilot/auto-<tier> model', async () => {
@@ -156,49 +163,36 @@ describe('LlmHubEnricher', () => {
     const result = await enricher().apply({ session_id: 'sess-1', model: 'copilot/claude-opus-5-5' }, NOW);
 
     expect(result.llm_hub_auto).toBeUndefined();
-    expect(result.copilot_quota?.source).toBe('copilot_internal/user');
+    expect(result.copilot_quota?.source).toBe('assistant.usage');
+    expect(usageCalls).toBe(0);
     expect(decisionCalls).toBe(0);
   });
 
   it('replaces Anthropic rate_limits with the hub quota in a hub session', async () => {
     const result = await enricher().apply(autoStatus({ rate_limits: { session: { used_percentage: 10 } } }), NOW);
 
-    expect(result.copilot_quota?.quotas[0]?.used).toBe(12_626);
+    expect(result.copilot_quota?.source).toBe('assistant.usage');
     expect(result.rate_limits).toBeUndefined();
   });
 
-  it('serves the stored usage inside 60 s and refreshes after', async () => {
-    await enricher().apply(autoStatus(), NOW);
-    const cached = await enricher().apply(autoStatus(), NOW + 59_000);
-    expect(cached.copilot_quota?.quotas[0]?.used).toBe(12_626);
-    expect(usageCalls).toBe(1);
+  it('does not read or cache Copilot quota from llm-hub', async () => {
+    const result = await enricher().apply(autoStatus({ copilot_quota: usageBody }), NOW);
 
-    await enricher().apply(autoStatus(), NOW + 61_000);
-    expect(usageCalls).toBe(2);
+    expect(result.copilot_quota?.source).toBe('assistant.usage');
+    expect(usageCalls).toBe(0);
   });
 
-  it('backs off for 30 s after a failure and keeps showing the stored values', async () => {
-    await enricher().apply(autoStatus(), NOW);
-    failing = true;
+  it('omits Copilot quota when the direct cache is unavailable', async () => {
+    const noDirect = new LlmHubEnricher({ ANTHROPIC_BASE_URL: baseUrl }, dir, undefined,
+      new CopilotQuotaEnricher(new CopilotQuotaReader(path.join(dir, 'missing.json'))));
 
-    const failed = await enricher().apply(autoStatus(), NOW + 61_000);
-    expect(failed.llm_hub_auto?.model).toBe('copilot/claude-sonnet-5-5');
-    expect(failed.copilot_quota?.quotas[0]?.used).toBe(12_626);
-    const callsAfterFailure = decisionCalls + usageCalls;
+    const result = await noDirect.apply(autoStatus({ copilot_quota: usageBody }), NOW);
 
-    const backingOff = await enricher().apply(autoStatus(), NOW + 80_000);
-    expect(decisionCalls + usageCalls).toBe(callsAfterFailure);
-    expect(backingOff.llm_hub_auto?.model).toBe('copilot/claude-sonnet-5-5');
-    expect(backingOff.copilot_quota?.quotas[0]?.used).toBe(12_626);
-
-    await enricher().apply(autoStatus(), NOW + 92_000);
-    expect(decisionCalls + usageCalls).toBeGreaterThan(callsAfterFailure);
+    expect(result.copilot_quota).toBeUndefined();
+    expect(usageCalls).toBe(0);
   });
 
-  it('drops a stored quota whose reset date has passed', async () => {
-    await enricher().apply(autoStatus(), NOW);
-    failing = true;
-
+  it('omits an expired direct Copilot quota', async () => {
     const result = await enricher().apply(autoStatus(), Date.parse('2026-11-01T00:00:01Z'));
     expect(result.copilot_quota).toBeUndefined();
   });
@@ -222,8 +216,8 @@ describe('LlmHubEnricher', () => {
       reviewers: [{ model: 'copilot/model-b', effort: 'high' }],
       price: { inputPer1M: 4, outputPer1M: 20 },
     });
-    expect(result.copilot_quota).toBeDefined();
-    expect(usageCalls).toBe(1);
+    expect(result.copilot_quota?.source).toBe('assistant.usage');
+    expect(usageCalls).toBe(0);
     expect(smartCalls).toBe(1);
   });
 
@@ -256,7 +250,8 @@ describe('LlmHubEnricher', () => {
     );
     const result = await enricher().apply(smartStatus(), NOW + 1000);
 
-    expect(result.copilot_quota).toBeDefined();
+    expect(result.copilot_quota?.source).toBe('assistant.usage');
+    expect(usageCalls).toBe(0);
   });
 
   it('leaves other hub models untouched', async () => {

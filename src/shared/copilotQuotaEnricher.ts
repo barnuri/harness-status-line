@@ -12,9 +12,12 @@ export class CopilotQuotaEnricher {
     if (!this.isCopilotPayload(status) || status.copilot_quota) {
       return status;
     }
+    return this.applyForCopilotRoute(status, nowMs);
+  }
 
+  applyForCopilotRoute(status: StatusJSON, nowMs: number = Date.now()): StatusJSON {
     const quota = this.reader.read(nowMs);
-    return quota ? { ...status, copilot_quota: quota } : status;
+    return quota ? { ...status, copilot_quota: quota } : { ...status, copilot_quota: undefined };
   }
 
   private isCopilotPayload(status: StatusJSON): boolean {

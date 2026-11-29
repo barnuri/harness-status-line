@@ -1,4 +1,5 @@
 import type { CopilotQuotaState, LlmHubAuto, LlmHubToday, StatusJSON } from '../types.ts';
+import { CopilotQuotaEnricher } from './copilotQuotaEnricher.ts';
 import { LlmHubClient } from './llmHubClient.ts';
 import { LlmHubStore } from './llmHubStore.ts';
 import { PayloadClassifier } from './payloadClassifier.ts';
@@ -15,11 +16,18 @@ export class LlmHubEnricher {
   private readonly env: Readonly<Record<string, string | undefined>>;
   private readonly storeDir: string | undefined;
   private readonly timeoutMs: number | undefined;
+  private readonly copilotQuota: CopilotQuotaEnricher;
 
-  constructor(env?: Readonly<Record<string, string | undefined>>, storeDir?: string, timeoutMs?: number) {
+  constructor(
+    env?: Readonly<Record<string, string | undefined>>,
+    storeDir?: string,
+    timeoutMs?: number,
+    copilotQuota?: CopilotQuotaEnricher,
+  ) {
     this.env = env ?? process.env;
     this.storeDir = storeDir;
     this.timeoutMs = timeoutMs;
+    this.copilotQuota = copilotQuota ?? new CopilotQuotaEnricher();
   }
 
   // A bare Auto name (e.g. gpt-6.1-sol) is a Copilot model; a Smart Auto selection already carries its profile.
@@ -87,12 +95,11 @@ export class LlmHubEnricher {
     // Quota is Copilot-only. A Smart Auto session shows it once it has used a Copilot model; a Smart Auto session with none has no Copilot seat to report.
     const copilotSession = isHub && status.session_id !== undefined && store.wasCopilotUsed(status.session_id);
     if (ownQuotaProfile !== undefined && !status.copilot_quota) {
-      const quota = await this.resolveUsage(client, store, ownQuotaProfile, nowMs);
+      const quota = await this.resolveProfileUsage(client, store, ownQuotaProfile, nowMs);
       result = quota ? { ...result, copilot_quota: quota, rate_limits: undefined } : result;
-    } else if ((isCopilot || copilotSession) && !status.copilot_quota) {
-      const quota = await this.resolveUsage(client, store, LlmHubEnricher.COPILOT_PROFILE, nowMs);
-      // Rate limits in a hub session describe the Anthropic login, not the Copilot seat that serves it.
-      result = quota ? { ...result, copilot_quota: quota, rate_limits: undefined } : result;
+    } else if (isCopilot || copilotSession) {
+      // Copilot quota comes only from Copilot. The hub still supplies model selection and pricing.
+      result = this.copilotQuota.applyForCopilotRoute({ ...result, copilot_quota: undefined, rate_limits: undefined }, nowMs);
     }
     const today = await this.resolveTodayCost(client, store, nowMs);
     result = today ? { ...result, llm_hub_today: today } : result;
@@ -102,12 +109,15 @@ export class LlmHubEnricher {
 
   // A session started on another profile's model (for example llmgw/...) shows that profile's quota, and nothing else from the hub.
   private async applyOwnProfileQuota(status: StatusJSON, baseUrl: string, profile: string, nowMs: number): Promise<StatusJSON> {
+    if (profile === LlmHubEnricher.COPILOT_PROFILE) {
+      return this.copilotQuota.applyForCopilotRoute({ ...status, copilot_quota: undefined, rate_limits: undefined }, nowMs);
+    }
     if (status.copilot_quota) {
       return status;
     }
     const client = new LlmHubClient(baseUrl, this.env['ANTHROPIC_AUTH_TOKEN'], this.timeoutMs);
     const store = new LlmHubStore(client.baseUrl, this.storeDir);
-    const quota = await this.resolveUsage(client, store, profile, nowMs);
+    const quota = await this.resolveProfileUsage(client, store, profile, nowMs);
     return quota ? { ...status, copilot_quota: quota, rate_limits: undefined } : status;
   }
 
@@ -154,7 +164,7 @@ export class LlmHubEnricher {
     return lookup.selection;
   }
 
-  private async resolveUsage(
+  private async resolveProfileUsage(
     client: LlmHubClient,
     store: LlmHubStore,
     profile: string,
@@ -167,7 +177,7 @@ export class LlmHubEnricher {
     if (store.isBackingOff(nowMs)) {
       return stored ? this.withoutExpiredQuotas(stored.state, nowMs) : null;
     }
-    const state = profile === LlmHubEnricher.COPILOT_PROFILE ? await client.fetchUsage(profile) : await client.fetchProfileUsage(profile);
+    const state = await client.fetchProfileUsage(profile);
     if (state === 'no-source') {
       return null;
     }

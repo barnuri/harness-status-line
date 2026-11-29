@@ -259,7 +259,7 @@ bunx barnuri/harness-status-line config set segments.autorun false
 
 ### opencode automations, goal and todos
 
-The opencode line shows three chips, each hidden when empty. They read opencode's own database read-only (cached 5 s).
+The opencode line shows three chips, each hidden when empty. They read opencode's own database read-only (cached 5 s). Copilot stdin uses the same session-id-based reader, so a Copilot session that shares reachable opencode state shows the same automations, `/goal`, and todos.
 
 - `⏰ 2 scheduled · next 28m` while the session has active automations, with a `1 failed` chip when a run failed.
 - `🎯 goal 3/50 · <objective>` for the session's `/goal` (rounds/max rounds). A paused goal reads `🎯 goal 3/50 · paused · <objective>` in the warning color. A complete goal is hidden.
@@ -300,11 +300,15 @@ Note `refreshInterval` is in **seconds** here (Copilot CLI's own convention), un
 | model | `model.display_name` | Falls back to `model.id`. The harness version comes from `version` when present, else a cached `copilot --version` read. |
 | ctx | `context_window.current_context_used_percentage` | Shows the current fill percentage only. Values above 100 are interpreted as tenths of a percent (`813` → `81%`). Copilot's `current_context_tokens` is cumulative session usage, so it is not shown against the context limit. |
 | cost | `ai_used.total_nano_aiu` | AI credits converted to USD (1 credit = $0.01) and shown as `$X.XX session`, like Claude Code. Omitted when `ai_used` is absent. |
-| quota | Copilot CLI `assistant.usage` event (cached) | Shows the most-used finite plan quota as `% used · reset in …`. |
+| quota | Copilot GitHub CLI `premium_interactions` entitlement or `assistant.usage` cache | Shows the most-used finite plan quota as `% used · reset in …`. Never sourced from llm-hub. |
 | lines | `cost.total_lines_added` / `total_lines_removed` | Off by default; when enabled, shown as `+12/-3` unless both are 0. |
 | yolo | `allow_all_enabled` | Shows `yolo: on` when Copilot CLI's allow-all mode is enabled. |
+| orch / background / agents | Shared orch state and opencode job store by `session_id` | Shows running orch work, loops/monitors, shell jobs, and subagents when reachable. |
+| automations / goal / todos | Shared opencode schedule state by `session_id` | Controlled by the existing `segments.automations`, `segments.goal`, and `segments.goals` keys. |
 
-Copilot CLI doesn't send `api`/`rate_limits` or plan quota in custom status-line stdin. `bun run src/index.ts --setup` installs a user-scoped extension that only starts when Copilot's runtime markers are present. On startup and every 30 seconds it queries accounts already authenticated in GitHub CLI and selects the finite `premium_interactions` entitlement matching the existing Copilot quota. Tokens remain in memory and a child-process environment only; they are never written or logged. GitHub CLI data is authoritative: `assistant.usage` records its own timestamp but cannot replace a valid GitHub quota. If GitHub CLI or the internal endpoint is unavailable or account selection is ambiguous, the extension tries the Copilot session model list and otherwise preserves the previous quota. The cache at `~/.copilot/harness-status-line-quota.json` records `source`, `ghUpdatedAt`, `assistantUsageUpdatedAt`, and `polledAt`. The `copilot_internal/user` endpoint is undocumented and may change. Extension logs in `~/.copilot/logs/` include poll timestamps, selected account login, quota values, and write results. Copilot's native `/statusline quota` can show its own quota item independently.
+Copilot CLI doesn't send `api`/`rate_limits` or plan quota in custom status-line stdin. Copilot quota is omitted when neither the GitHub entitlement nor `assistant.usage` produces a usable snapshot. Hub-routed Copilot models follow the same rule: llm-hub may supply selection, context, price, and today spend, but never Copilot quota or a quota fallback.
+
+`bun run src/index.ts --setup` installs a user-scoped extension that only starts when Copilot's runtime markers are present. On startup and every 30 seconds it queries accounts already authenticated in GitHub CLI and selects the finite `premium_interactions` entitlement matching the existing Copilot quota. Tokens remain in memory and a child-process environment only; they are never written or logged. GitHub CLI data is authoritative: `assistant.usage` records its own timestamp but cannot replace a valid GitHub quota. If GitHub CLI or the internal endpoint is unavailable or account selection is ambiguous, the extension tries the Copilot session model list and otherwise preserves the previous quota. The cache at `~/.copilot/harness-status-line-quota.json` records `source`, `ghUpdatedAt`, `assistantUsageUpdatedAt`, and `polledAt`. The `copilot_internal/user` endpoint is undocumented and may change. Extension logs in `~/.copilot/logs/` include poll timestamps, selected account login, quota values, and write results. Copilot's native `/statusline quota` can show its own quota item independently.
 Hide the YOLO chip with `bun run src/index.ts config set segments.yolo false`. Enable the lines chip with `bun run src/index.ts config set segments.lines true`.
 
 ## Codex

@@ -122,11 +122,10 @@ describe('LlmHubClient', () => {
     expect(seenAuth.at(-1)).toBeNull();
   });
 
-  it('parses the usage body with the shared quota parser', async () => {
-    const state = await new LlmHubClient(baseUrl).fetchUsage('copilot');
+  it('parses a non-Copilot profile through the profile quota endpoint', async () => {
+    const state = await new LlmHubClient(baseUrl).fetchProfileUsage('llmgw');
 
-    expect(state?.source).toBe('copilot_internal/user');
-    expect(state?.quotas).toEqual(usageBody.quotas);
+    expect(state?.source).toBe('bifrost/virtual-keys/quota');
   });
 
   it('parses the Smart Auto main model, reviewers, state and age', async () => {
@@ -177,8 +176,8 @@ describe('LlmHubClient', () => {
     expect(performance.now() - started).toBeLessThan(900);
   });
 
-  it('returns null on a 404', async () => {
-    expect(await new LlmHubClient(baseUrl).fetchUsage('openai')).toBeNull();
+  it('returns no-source on a 404', async () => {
+    expect(await new LlmHubClient(baseUrl).fetchProfileUsage('openai')).toBe('no-source');
   });
 
   it('parses a non-Copilot profile quota in USD', async () => {
@@ -192,6 +191,6 @@ describe('LlmHubClient', () => {
   });
 
   it('returns null when the hub is unreachable', async () => {
-    expect(await new LlmHubClient('http://127.0.0.1:1').fetchUsage('copilot')).toBeNull();
+    expect(await new LlmHubClient('http://127.0.0.1:1').fetchProfileUsage('copilot')).toBeNull();
   });
 });
