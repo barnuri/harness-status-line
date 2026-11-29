@@ -12,6 +12,7 @@ import { JobSegment } from '../shared/jobSegment.ts';
 import { OpencodeScheduleReader } from './scheduleStateReader.ts';
 import { ScheduleSegment } from '../shared/scheduleSegment.ts';
 import { BackgroundTaskSegment } from '../shared/backgroundTaskSegment.ts';
+import { HarnessVersionReader, formatHarnessVersion } from '../shared/harnessVersion.ts';
 import { ConfigManager } from '../configManager.ts';
 import type { ActivityState, Config, Segment } from '../types.ts';
 import type { OpencodeTuiSlice } from './types.ts';
@@ -51,6 +52,7 @@ class OpencodeStatusLinePlugin {
 
   private readonly stateReader = new OpencodeStateReader();
   private readonly renderer = new OpencodeStatusRenderer();
+  private readonly harnessVersionReader = new HarnessVersionReader();
   private readonly activitySegment = new ActivitySegment();
   private readonly backgroundSegment = new BackgroundTaskSegment();
   private readonly jobReader = new OpencodeJobReader();
@@ -149,11 +151,23 @@ class OpencodeStatusLinePlugin {
 
   private renderSafely(sessionId: string | undefined): JSX.Element | null {
     try {
-      return this.renderer.render([...this.liveSegments(sessionId), ...this.currentSegments(sessionId)]);
+      const current = this.currentSegments(sessionId);
+      return this.renderer.render([...this.liveSegments(sessionId), ...this.startupVersionSegments(current), ...current]);
     } catch (err) {
       this.logFailure(err);
       return null;
     }
+  }
+
+  private startupVersionSegments(current: ReadonlyArray<Segment>): Segment[] {
+    if (current.some((segment) => segment.icon === '🤖 ' || /^opencode v\d+\.\d+\.\d+/.test(segment.value))) {
+      return [];
+    }
+    const version = formatHarnessVersion(this.context.app?.version) || this.harnessVersionReader.read('opencode');
+    if (!version) {
+      return [];
+    }
+    return [{ icon: '', label: '', value: `opencode ${version}`, fg: this.config.colors.model.fg, bg: this.config.colors.model.bg }];
   }
 
   // Computed in this process, not in segmentsCli, so the spinner advances every frame instead of every rebuild.

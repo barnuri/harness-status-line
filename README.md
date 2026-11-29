@@ -38,7 +38,7 @@ A Bun/TypeScript status line for coding-agent harnesses — not Claude Code only
 | Segment | Color | Description |
 |---|---|---|
 | **📁 folder** | Blue bg | Current working directory basename |
-| **🤖 model vN.N.N** | Purple bg | Current model name plus the harness version (for example, `claude-sonnet-4-6 v2.1.0`). The version drops first when the line is too narrow. |
+| **🤖 model vN.N.N** | Purple bg | Current model plus the harness version. Before a model exists, a standalone `opencode vN.N.N` / `claude vN.N.N` / `copilot vN.N.N` / `cursor vN.N.N` chip shows the version once. |
 | **ctx: N% · used/total** | Green/Yellow/Red bg | Context window usage % plus the absolute size in tokens (`0.42M/1M`, both scaled to one unit) — turns yellow >60%, red >80% |
 | **session: N%** | Cyan/Yellow/Red bg | Remaining session quota % — turns yellow <50%, red <20% |
 | **week: N%** | Cyan/Yellow/Red bg | Remaining weekly quota % |

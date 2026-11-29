@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'bun:test';
 import { StatusParser } from '../src/statusParser.ts';
+import { StatusRenderer } from '../src/statusRenderer.ts';
 import { CursorAutoModelReader } from '../src/shared/cursorAutoModelReader.ts';
 import { CopilotEffortReader } from '../src/shared/copilotEffortReader.ts';
 import { ConfigManager } from '../src/configManager.ts';
@@ -51,17 +52,29 @@ afterEach(() => {
 // ────────────────────────────────────────────────────────
 
 describe('harness version segment', () => {
-  const harnesses: ReadonlyArray<readonly [string, StatusJSON]> = [
-    ['Claude Code', { model: 'claude-sonnet-4-6', version: 'Claude Code v2.1.0' }],
-    ['Cursor CLI', { model: { display_name: 'Auto' }, render_width_chars: 120, version: 'Cursor v1.2.3' }],
-    ['Copilot CLI', { model: { display_name: 'GPT-5' }, username: 'octocat', version: 'copilot v0.0.420' }],
+  const harnesses: ReadonlyArray<readonly [string, string, StatusJSON]> = [
+    ['Claude Code', 'claude', { version: 'Claude Code v2.1.0' }],
+    ['Cursor CLI', 'cursor', { render_width_chars: 120, version: 'Cursor v1.2.3' }],
+    ['Copilot CLI', 'copilot', { username: 'octocat', version: 'copilot v0.0.420' }],
+    ['opencode', 'opencode', { harness: 'opencode', version: 'opencode v2.4.1' }],
   ];
 
-  for (const [harness, status] of harnesses) {
-    it(`renders the ${harness} payload version next to the model`, () => {
+  for (const [harness, label, status] of harnesses) {
+    it(`renders the ${harness} payload version once without a model`, () => {
       const segments = parser.buildSegments(status, cfg);
-      const model = segments.find((segment) => segment.icon === '🤖 ');
-      expect(model?.trimSuffix).toMatch(/^ v\d+\.\d+\.\d+$/);
+      const versions = segments.filter((segment) => segment.value.includes(' v'));
+      expect(versions).toHaveLength(1);
+      expect(versions[0]?.value).toMatch(new RegExp(`^${label} v\\d+\\.\\d+\\.\\d+$`));
+      expect(versions[0]?.value).not.toContain('vv');
+      const rendered = new StatusRenderer().render(segments, 0, cfg);
+      expect(rendered.match(/v\d+\.\d+\.\d+/g)).toHaveLength(1);
+    });
+
+    it(`keeps the ${harness} payload version only on its model chip`, () => {
+      const modelStatus = { ...status, model: harness === 'Claude Code' ? 'claude-sonnet-4-6' : { display_name: 'Auto' } };
+      const segments = parser.buildSegments(modelStatus, cfg);
+      expect(segments.filter((segment) => segment.trimSuffix)).toHaveLength(1);
+      expect(segments.filter((segment) => segment.value.startsWith(`${label} v`))).toHaveLength(0);
     });
   }
 

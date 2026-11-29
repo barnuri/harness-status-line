@@ -31,9 +31,9 @@ describe('OpencodeStatusSource.build()', () => {
       expect(source.build({ harness: 'opencode' }, null)).toEqual({ harness: 'opencode' });
     });
 
-    it('produces no segments beyond the always-on auth fallback', () => {
+    it('produces the standalone version segment', () => {
       const config = configWith({ auth: false, git: false, slug: false });
-      expect(parser.buildSegments(source.build({ harness: 'opencode', }, null), config)).toEqual([]);
+      expect(parser.buildSegments(source.build({ harness: 'opencode', }, null), config).map((segment) => segment.value)).toEqual(['opencode v2.4.1']);
     });
   });
 
@@ -47,8 +47,7 @@ describe('OpencodeStatusSource.build()', () => {
     it('renders the folder segment from the basename', () => {
       const config = configWith({ auth: false, git: false, slug: false });
       const segments = parser.buildSegments(source.build({ harness: 'opencode',  directory: '/tmp/my-project' }, null), config);
-      expect(segments).toHaveLength(1);
-      expect(segments[0]?.value).toBe('my-project');
+      expect(segments.map((segment) => segment.value)).toEqual(['my-project', 'opencode v2.4.1']);
     });
   });
 
@@ -72,8 +71,7 @@ describe('OpencodeStatusSource.build()', () => {
 
       const config = configWith({ auth: false, git: false, slug: false, folder: false });
       const segments = parser.buildSegments(status, config);
-      expect(segments).toHaveLength(1);
-      expect(segments[0]?.value).toBe('23% · 45k/200k');
+      expect(segments.map((segment) => segment.value)).toEqual(['opencode v2.4.1', '23% · 45k/200k']);
     });
 
     it('omits the context segment when context visibility is off', () => {
@@ -82,7 +80,7 @@ describe('OpencodeStatusSource.build()', () => {
         source.build({ harness: 'opencode',  contextTokens: 45_000, contextWindowSize: 200_000 }, null),
         config,
       );
-      expect(segments).toEqual([]);
+      expect(segments.map((segment) => segment.value)).toEqual(['opencode v2.4.1']);
     });
 
     it('renders the token count next to the percentage when the size is known', () => {
@@ -91,7 +89,7 @@ describe('OpencodeStatusSource.build()', () => {
         source.build({ harness: 'opencode',  contextTokens: 45_000, contextWindowSize: 200_000 }, null),
         config,
       );
-      expect(segments.map((s) => s.value)).toEqual(['23% · 45k/200k']);
+      expect(segments.map((s) => s.value)).toEqual(['opencode v2.4.1', '23% · 45k/200k']);
     });
 
     it('omits context_window entirely when neither tokens nor size are given', () => {
@@ -124,7 +122,7 @@ describe('OpencodeStatusSource.build()', () => {
     it('renders both rate-limit segments', () => {
       const config = configWith({ auth: false, git: false, slug: false, folder: false });
       const labels = parser.buildSegments(source.build({ harness: 'opencode', }, FRESH_SNAPSHOT), config).map((s) => s.label);
-      expect(labels).toEqual(['daily', 'weekly']);
+      expect(labels).toEqual(['', 'daily', 'weekly']);
     });
 
     it('does not take session_id from the snapshot', () => {
@@ -144,8 +142,8 @@ describe('OpencodeStatusSource.build()', () => {
       const config = configWith({ auth: false, git: false, slug: false, folder: false });
       const input: OpencodeStatusInput = { harness: 'opencode', contextTokens: 10_000, contextWindowSize: 100_000 };
 
-      expect(labelsOf(config, input, FRESH_SNAPSHOT)).toEqual(['ctx', 'daily', 'weekly']);
-      expect(labelsOf(config, input, null)).toEqual(['ctx']);
+      expect(labelsOf(config, input, FRESH_SNAPSHOT)).toEqual(['', 'ctx', 'daily', 'weekly']);
+      expect(labelsOf(config, input, null)).toEqual(['', 'ctx']);
     });
 
     it('keeps api absent when the snapshot carries a null api', () => {
@@ -186,12 +184,13 @@ describe('OpencodeStatusSource.build()', () => {
       expect(segments[0]?.trimSuffix).toBe(' v1.18.11');
     });
 
-    it('renders the opencode command fallback when the payload has no version', () => {
+    it('renders the opencode command fallback without a model or session', () => {
       const config = configWith({ auth: false, git: false, slug: false, folder: false, context: false });
-      const status = source.build({ harness: 'opencode', model: 'claude-opus-5' }, null);
+      const status = source.build({ harness: 'opencode' }, null);
       const segments = parser.buildSegments(status, config);
 
-      expect(segments[0]?.trimSuffix).toBe(' v2.4.1');
+      expect(segments).toHaveLength(1);
+      expect(segments[0]?.value).toBe('opencode v2.4.1');
     });
   });
 });
