@@ -16,7 +16,8 @@ export class SummarizeSessionFiles {
   private static readonly SLUG_FOLDER_DIRECTORY = '.claude/session-slug-folders'
   private static readonly OVERVIEW_FACTS_FILE = 'overview-facts.json'
   private static readonly OVERVIEW_HTML_FILE = 'session-overview.html'
-  private static readonly SESSION_OVERVIEW_SCRIPT = '.agents/skills/session-overview/scripts/render_overview.py'
+  private static readonly SESSION_OVERVIEW_SCRIPT = '.agents/skills/session-overview/scripts/render_overview.ts'
+  private static readonly BUN_BINARY = '.bun/bin/bun'
   private static readonly RENDER_TIMEOUT_MS = 10000
   private static readonly SLUG_FOLDER = /^(.*\/agent-spec\/[^/]+)\/[^/]+$/
 
@@ -212,7 +213,7 @@ export class SummarizeSessionFiles {
       return null
     }
     try {
-      const { exitCode, stdout, stderr } = await this.host.run(['python3', '-I', script, folder], { timeoutMs: SummarizeSessionFiles.RENDER_TIMEOUT_MS })
+      const { exitCode, stdout, stderr } = await this.host.run([await this.bunBinary(), script, folder], { timeoutMs: SummarizeSessionFiles.RENDER_TIMEOUT_MS })
       const html = stdout.trim()
       if (exitCode !== 0 || html === '') {
         void this.errors.log(`render_overview exited ${exitCode} for ${folder}: ${stderr.trim()}`)
@@ -277,5 +278,16 @@ export class SummarizeSessionFiles {
     const script = `${home}/${SummarizeSessionFiles.SESSION_OVERVIEW_SCRIPT}`
 
     return (await this.host.exists(script)) ? script : null
+  }
+
+  /** `~/.bun/bin/bun` when it exists, else `bun`: the hook PATH often lacks `~/.bun/bin`. */
+  private async bunBinary(): Promise<string> {
+    const home = await this.host.home()
+    if (home === undefined) {
+      return 'bun'
+    }
+    const bun = `${home}/${SummarizeSessionFiles.BUN_BINARY}`
+
+    return (await this.host.exists(bun)) ? bun : 'bun'
   }
 }

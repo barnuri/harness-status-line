@@ -19,7 +19,7 @@ Deterministic iteration summarize pane for Claude Code. It makes no model calls,
   resume never duplicates it.
 - **Session overview.** On every completed turn the mod writes `overview-facts.json` into the
   session's `agent-spec/<slug>/` folder (`OverviewFacts`, no model call). `/summarize overview`
-  writes it, runs `~/.agents/skills/session-overview/scripts/render_overview.py <folder>`, and opens
+  writes it, runs `~/.agents/skills/session-overview/scripts/render_overview.ts <folder>` with bun, and opens
   `session-overview.html`. The page reads the facts plus `tasks.md`, `plan.md` and `overview.md`.
   The slug folder is the one session-slug published, else the `agent-spec/<slug>/` folder of a file
   the session wrote. Every turn end also renders the page. The `slug` row in "This session" always

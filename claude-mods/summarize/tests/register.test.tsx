@@ -62,10 +62,10 @@ function engineStubs(
     if (e.argv[0] === 'open') {
       opened.push([...e.argv])
     }
-    if (e.argv[0] === 'python3') {
+    if (e.argv[0] === 'bun' || e.argv[0].endsWith('/bun')) {
       rendered.push([...e.argv])
 
-      return { value: { exitCode: 0, stdout: `${e.argv[3]}/session-overview.html\n`, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+      return { value: { exitCode: 0, stdout: `${e.argv[2]}/session-overview.html\n`, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (e.argv[0] === 'gh') {
       return { value: { exitCode: ghPrView === null ? 1 : 0, stdout: ghPrView ?? '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -421,13 +421,13 @@ test('turn.complete writes overview-facts.json into the published slug folder', 
   expect(document.files).toEqual(['/work/web/src/login.ts'])
 })
 
-test('/summarize overview writes the facts, runs the renderer with python3 -I, and opens the html', async ($, on) => {
+test('/summarize overview writes the facts, runs the renderer with bun, and opens the html', async ($, on) => {
   const clock = mock.clock(on, { now: 1_000 })
   const written: { path: string; text: string }[] = []
   const rendered: string[][] = []
   const opened: string[][] = []
   const folder = '/work/web/agent-spec/2026-11-08-x'
-  const script = '/home/me/.agents/skills/session-overview/scripts/render_overview.py'
+  const script = '/home/me/.agents/skills/session-overview/scripts/render_overview.ts'
   const present = ['/home/me/.claude/session-slugs/sess-1', folder, script]
   engineStubs(on, () => undefined, () => 'clean', () => undefined, null, 'ok', opened, '/home/me', path => present.includes(path), written, rendered)
   on('session.id', async () => ({ value: 'sess-1' }))
@@ -435,15 +435,31 @@ test('/summarize overview writes the facts, runs the renderer with python3 -I, a
 
   await runIteration($, 't1', 'fix the login redirect', 'Fixed it.')
   await clock.advance(10)
-  expect(rendered).toEqual([['python3', '-I', script, folder]])
+  expect(rendered).toEqual([['bun', script, folder]])
   written.length = 0
   rendered.length = 0
 
   const answer = await $.command.run({ ...SUMMARIZE, args: 'overview' })
   expect(answer.text).toBe(`Overview: ${folder}/session-overview.html`)
   expect(written.map(file => file.path)).toEqual([`${folder}/overview-facts.json`])
-  expect(rendered).toEqual([['python3', '-I', script, folder]])
+  expect(rendered).toEqual([['bun', script, folder]])
   expect(opened).toContainEqual(['open', `${folder}/session-overview.html`])
+})
+
+test('the renderer runs with ~/.bun/bin/bun when it exists, because the hook PATH may lack it', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000 })
+  const rendered: string[][] = []
+  const folder = '/work/web/agent-spec/2026-11-08-x'
+  const script = '/home/me/.agents/skills/session-overview/scripts/render_overview.ts'
+  const bun = '/home/me/.bun/bin/bun'
+  const present = ['/home/me/.claude/session-slugs/sess-1', folder, script, bun]
+  engineStubs(on, () => undefined, () => 'clean', () => undefined, null, 'ok', [], '/home/me', path => present.includes(path), [], rendered)
+  on('session.id', async () => ({ value: 'sess-1' }))
+  on('fs.read', async () => ({ value: '2026-11-08-x\n' }))
+
+  await runIteration($, 't1', 'fix the login redirect', 'Fixed it.')
+  await clock.advance(10)
+  expect(rendered).toEqual([[bun, script, folder]])
 })
 
 
