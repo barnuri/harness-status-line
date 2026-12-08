@@ -64,9 +64,13 @@ export class SessionSummarizes {
     await new SummarizeErrorLog(host).log(`opencode summarize failed: ${SummarizeErrorLog.describe(error)}`);
   }
 
-  /** True when a session with assistant replies recorded no iteration. A transcript with only user messages is a normal state, not an error. */
+  /**
+   * True when a session with a user prompt and assistant replies recorded no iteration.
+   * A transcript with only user messages, or a message window with no user message (a long autonomous run, a compaction), is a normal state, not an error.
+   */
   static isMissingIterations(messages: ReadonlyArray<OpencodeSessionMessage>, entryCount: number): boolean {
-    return entryCount === 0 && messages.some((message) => message.type === 'assistant');
+    const hasType = (type: string) => messages.some((message) => message.type === type);
+    return entryCount === 0 && hasType('user') && hasType('assistant');
   }
 
   private async onTurnStart(sessionId: string): Promise<void> {

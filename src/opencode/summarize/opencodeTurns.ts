@@ -1,45 +1,62 @@
 import { OpencodeToolCall } from './opencodeToolCall.ts';
 import type { OpencodeSessionMessage, OpencodeTurn } from './types.ts';
 
-/** Splits an opencode session's messages into turns: each user prompt plus the assistant messages after it. */
+interface TurnGroup {
+  readonly starter: OpencodeSessionMessage | null;
+  readonly replies: OpencodeSessionMessage[];
+}
+
+/**
+ * Splits an opencode session's messages into turns: each user prompt plus the assistant messages after it.
+ * A synthetic or compaction message also starts a turn, and assistant replies before any starter form a turn with an empty prompt,
+ * because the loaded message window of a long autonomous run or a compacted session can hold no user message.
+ */
 export class OpencodeTurns {
   private static readonly USER = 'user';
+  private static readonly TURN_STARTERS: ReadonlySet<string | undefined> = new Set([OpencodeTurns.USER, 'synthetic', 'compaction']);
   private static readonly ASSISTANT = 'assistant';
   private static readonly SKILL_TOOL = 'Skill';
   private static readonly ERROR_REASON = 'error';
   private static readonly DEFAULT_REASON = 'stop';
 
   static split(messages: ReadonlyArray<OpencodeSessionMessage>, isSessionRunning: boolean): OpencodeTurn[] {
-    const groups: { user: OpencodeSessionMessage; replies: OpencodeSessionMessage[] }[] = [];
+    const groups: TurnGroup[] = [];
     for (const message of messages) {
-      if (message.type === OpencodeTurns.USER) {
-        groups.push({ user: message, replies: [] });
+      if (OpencodeTurns.TURN_STARTERS.has(message.type)) {
+        groups.push({ starter: message, replies: [] });
         continue;
       }
-      if (message.type === OpencodeTurns.ASSISTANT) {
-        groups.at(-1)?.replies.push(message);
+      if (message.type !== OpencodeTurns.ASSISTANT) {
+        continue;
       }
+      const current = groups.at(-1);
+      if (current) {
+        current.replies.push(message);
+        continue;
+      }
+      groups.push({ starter: null, replies: [message] });
     }
     return groups.map((group, index) => {
       const isLast = index === groups.length - 1;
-      return OpencodeTurns.turn(group.user, group.replies, !isLast || !isSessionRunning);
+      return OpencodeTurns.turn(group, !isLast || !isSessionRunning);
     });
   }
 
-  private static turn(user: OpencodeSessionMessage, replies: readonly OpencodeSessionMessage[], isComplete: boolean): OpencodeTurn {
+  private static turn({ starter, replies }: TurnGroup, isComplete: boolean): OpencodeTurn {
     const calls = replies.flatMap((reply) =>
       (reply.content ?? []).map((part) => OpencodeToolCall.from(part)).filter((call) => call !== null),
     );
-    const startedAt = user.time?.created ?? 0;
+    const head = starter ?? replies[0];
+    const startedAt = head?.time?.created ?? 0;
     const last = replies.at(-1);
     const endedAt = last?.time?.completed ?? last?.time?.created ?? startedAt;
-    const attachedSkills = (user.skills ?? []).map((skill) => skill.name).filter((name): name is string => !!name);
+    const attachedSkills = (starter?.skills ?? []).map((skill) => skill.name).filter((name): name is string => !!name);
     const toolSkills = calls
       .filter((call) => call.tool === OpencodeTurns.SKILL_TOOL && typeof call.input['skill'] === 'string')
       .map((call) => String(call.input['skill']));
     return {
-      turnId: user.id ?? String(startedAt),
-      prompt: user.text ?? '',
+      turnId: head?.id ?? String(startedAt),
+      prompt: starter?.type === OpencodeTurns.USER ? (starter.text ?? '') : '',
       startedAt,
       skills: [...new Set([...attachedSkills, ...toolSkills])],
       calls,

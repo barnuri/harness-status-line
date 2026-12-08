@@ -80,6 +80,47 @@ describe('OpencodeTurns.split()', () => {
 
     expect(OpencodeTurns.split(messages, false)[0]?.skills).toEqual(['code-gen']);
   });
+
+  it('puts leading assistant replies with no prompt into a turn with an empty prompt', () => {
+    const messages = [
+      { ...assistant([writePart], 2_000), id: 'a1' },
+      { id: 'i1', type: 'idle', time: { created: 2_500 } },
+      assistant([{ type: 'text', text: 'Still going.' }], 3_000),
+    ];
+
+    const turns = OpencodeTurns.split(messages, false);
+
+    expect(turns).toHaveLength(1);
+    expect(turns[0]).toMatchObject({ turnId: 'a1', prompt: '', startedAt: 1_999, answer: 'Still going.', durationMs: 1_001, isComplete: true });
+    expect(turns[0]?.calls.map((call) => call.tool)).toEqual(['Write']);
+  });
+
+  it('starts a turn at a compaction or synthetic message', () => {
+    const messages = [
+      assistant([{ type: 'text', text: 'Before.' }], 1_000),
+      { id: 'c1', type: 'compaction', text: 'summary of earlier work', time: { created: 2_000 } },
+      assistant([{ type: 'text', text: 'After compaction.' }], 3_000),
+      { id: 's1', type: 'synthetic', text: 'continue', time: { created: 4_000 } },
+      assistant([{ type: 'text', text: 'Synthetic reply.' }], 5_000),
+    ];
+
+    const turns = OpencodeTurns.split(messages, true);
+
+    expect(turns.map((turn) => [turn.turnId, turn.prompt, turn.answer, turn.isComplete])).toEqual([
+      ['999', '', 'Before.', true],
+      ['c1', '', 'After compaction.', true],
+      ['s1', '', 'Synthetic reply.', false],
+    ]);
+  });
+
+  it('keeps user turns unchanged when the window starts with a user prompt', () => {
+    const messages = [user('m1', 'first', 0), assistant([], 1), user('m2', 'second', 2), assistant([], 3)];
+
+    expect(OpencodeTurns.split(messages, false).map((turn) => [turn.turnId, turn.prompt, turn.startedAt])).toEqual([
+      ['m1', 'first', 0],
+      ['m2', 'second', 2],
+    ]);
+  });
 });
 
 describe('SessionSummarizes.isMissingIterations()', () => {
@@ -91,6 +132,12 @@ describe('SessionSummarizes.isMissingIterations()', () => {
 
   it('reports a session with assistant replies that recorded no iteration', () => {
     expect(SessionSummarizes.isMissingIterations([user('m1', 'a', 0), assistant([], 1)], 0)).toBe(true);
+  });
+
+  it('stays quiet for a message window with no user message', () => {
+    const messages = [{ id: 'c1', type: 'compaction', time: { created: 0 } }, assistant([], 1)];
+
+    expect(SessionSummarizes.isMissingIterations(messages, 0)).toBe(false);
   });
 
   it('stays quiet once an iteration is recorded', () => {
