@@ -1,4 +1,4 @@
-import type { StatusJSON, Segment, RateLimit, Config, RgbColor, SegmentColorMap, CreditBalance, CopilotQuotaState, CopilotQuotaEntry, LlmHubAuto, LlmHubPrice, LlmHubReviewer, LlmHubToday } from './types.ts';
+import type { StatusJSON, Segment, RateLimit, Config, RgbColor, SegmentColorMap, CreditBalance, CopilotDailyBudget, CopilotQuotaState, CopilotQuotaEntry, LlmHubAuto, LlmHubPrice, LlmHubReviewer, LlmHubToday } from './types.ts';
 import { formatTokenCount, formatTokenLimit, formatTokenPair } from './shared/tokenFormat.ts';
 import { ensureSessionSlug } from './shared/sessionSlug.ts';
 import { readWorkflowActiveState } from './shared/workflowActiveState.ts';
@@ -720,15 +720,50 @@ export class StatusParser {
         ? colors.rateWarning
         : colors.rateHealthy;
     const reset = entry.resetDate ? this.formatCopilotQuotaReset(entry, workDays) : null;
+    const overDay = this.formatCopilotDayOverBudget(quota?.dailyBudget, entry, workDays);
+    const shownColor = overDay !== null && colorConfig === colors.rateHealthy ? colors.rateWarning : colorConfig;
     return {
       icon: StatusParser.CREDITS_ICON,
       label: 'quota',
-      value: [this.formatCopilotQuotaAmount(entry, showAic), `${used}% used`, reset ? `reset ${reset}` : null]
+      value: [this.formatCopilotQuotaAmount(entry, showAic), `${used}% used`, reset ? `reset ${reset}` : null, overDay]
         .filter((part): part is string => part !== null)
         .join(' · '),
-      fg: colorConfig.fg,
-      bg: colorConfig.bg,
+      fg: shownColor.fg,
+      bg: shownColor.bg,
     };
+  }
+
+  // "⚠ day $spent/$allowed" when today's spend (llm-hub dailyBudget) is above the allowance. The allowance is this status
+  // line's per-work-day figure when it has one, so the output shows one figure; else the hub's calendar-day share and verdict.
+  private formatCopilotDayOverBudget(budget: CopilotDailyBudget | undefined, entry: CopilotQuotaEntry, workDays: readonly number[]): string | null {
+    if (!budget || budget.todayUsedUsd === null) {
+      return null;
+    }
+    const share = this.copilotWorkDayShare(entry, workDays);
+    const perWorkDayUsd = share ? share.leftUsd / share.workDaysLeft : null;
+    const allowedUsd = perWorkDayUsd ?? budget.allowedPerDayUsd;
+    const over = perWorkDayUsd !== null ? budget.todayUsedUsd > perWorkDayUsd : budget.overBudget;
+    if (!over) {
+      return null;
+    }
+    const usd = (value: number): string => `$${value.toFixed(StatusParser.DOLLAR_DECIMALS)}`;
+    return `⚠ day ${usd(budget.todayUsedUsd)}/${usd(allowedUsd)}`;
+  }
+
+  // Dollars left of an AIC quota and the work days until its reset, counting today; null when either cannot be computed.
+  private copilotWorkDayShare(entry: CopilotQuotaEntry, workDays: readonly number[]): { leftUsd: number; workDaysLeft: number } | null {
+    if (entry.unit !== 'aic' || entry.used === undefined || entry.entitlement === undefined || !entry.resetDate) {
+      return null;
+    }
+    const resetMs = Date.parse(entry.resetDate);
+    if (Number.isNaN(resetMs)) {
+      return null;
+    }
+    const workDaysLeft = this.countWorkDays(resetMs / 1000, workDays, Date.now() / 1000);
+    if (workDaysLeft <= 0) {
+      return null;
+    }
+    return { leftUsd: Math.max(0, entry.entitlement - entry.used) * StatusParser.USD_PER_AI_CREDIT, workDaysLeft };
   }
 
   // Spend on llm-hub since local midnight, every profile. Uses the healthy color: it is information, not a warning.
@@ -751,20 +786,12 @@ export class StatusParser {
     const entry = quota?.quotas
       .filter((item) => item.remainingPercentage >= 0 && item.remainingPercentage <= 100)
       .sort((left, right) => left.remainingPercentage - right.remainingPercentage)[0];
-    if (!entry || entry.unit !== 'aic' || entry.used === undefined || entry.entitlement === undefined || !entry.resetDate) {
-      return null;
-    }
-    const resetMs = Date.parse(entry.resetDate);
-    if (Number.isNaN(resetMs)) {
-      return null;
-    }
-    const nowSecs = Date.now() / 1000;
-    const workDaysLeft = this.countWorkDays(resetMs / 1000, workDays, nowSecs);
-    if (workDaysLeft <= 0) {
+    const share = entry ? this.copilotWorkDayShare(entry, workDays) : null;
+    if (!entry || !share) {
       return null;
     }
 
-    const leftUsd = Math.max(0, entry.entitlement - entry.used) * StatusParser.USD_PER_AI_CREDIT;
+    const { leftUsd, workDaysLeft } = share;
     const leftPercent = Math.max(0, Math.round(entry.remainingPercentage * 10) / 10);
     const perDayUsd = leftUsd / workDaysLeft;
     const perDayPercent = Math.round((leftPercent / workDaysLeft) * 10) / 10;

@@ -1822,6 +1822,66 @@ describe('buildSegments() — Copilot CLI payload', () => {
       .toBe('~$126.26/$330.00 · 38% used · reset in 30m');
   });
 
+  const hubDailyBudget = (todayUsedUsd: number | null, overBudget: boolean) => ({
+    quota: 'premium_interactions',
+    day: '2026-12-08',
+    todayUsedUsd,
+    remainingAtDayStartUsd: 1077.32,
+    daysLeft: 23,
+    allowedPerDayUsd: 46.84,
+    overBudget,
+  });
+  const perWorkDayText = (segs: Segment[]): string =>
+    /per work day (\$\d+\.\d{2})/.exec(segs.find(s => s.label === 'left')?.value ?? '')?.[1] ?? 'missing';
+
+  it('shows no day warning when the hub sends no dailyBudget', () => {
+    const segs = parser.buildSegments(makeCopilotStatus({ copilot_quota: liveAicQuota(inDays(3.5)) }), cfg);
+    const quota = segs.find(s => s.label === 'quota');
+
+    expect(quota?.value).not.toContain('⚠');
+    expect(quota?.bg).toEqual(cfg.colors.rateHealthy.bg);
+  });
+
+  it('shows no day warning under the per-work-day figure, even when the hub calendar share says over', () => {
+    const state = { ...liveAicQuota(inDays(3.5))!, dailyBudget: hubDailyBudget(1, true) };
+    const segs = parser.buildSegments(makeCopilotStatus({ copilot_quota: state }), cfg);
+    const quota = segs.find(s => s.label === 'quota');
+
+    expect(quota?.value).not.toContain('⚠');
+    expect(quota?.bg).toEqual(cfg.colors.rateHealthy.bg);
+  });
+
+  it('shows no day warning when the hub has no reading for today', () => {
+    const state = { ...liveAicQuota(inDays(3.5))!, dailyBudget: hubDailyBudget(null, true) };
+    const segs = parser.buildSegments(makeCopilotStatus({ copilot_quota: state }), cfg);
+
+    expect(segs.find(s => s.label === 'quota')?.value).not.toContain('⚠');
+  });
+
+  it('warns over the per-work-day figure and shows that one figure as the allowance', () => {
+    const state = { ...liveAicQuota(inDays(3.5))!, dailyBudget: hubDailyBudget(999, false) };
+    const segs = parser.buildSegments(makeCopilotStatus({ copilot_quota: state }), cfg);
+    const quota = segs.find(s => s.label === 'quota');
+
+    expect(quota?.value).toEndWith(` · ⚠ day $999.00/${perWorkDayText(segs)}`);
+    expect(quota?.value).not.toContain('$46.84');
+    expect(quota?.bg).toEqual(cfg.colors.rateWarning.bg);
+  });
+
+  it('falls back to the hub allowance and verdict for a dollar quota without a per-work-day figure', () => {
+    const quotas = [{ id: 'budget:1M', unit: 'usd' as const, used: 10.07, entitlement: 200, remainingPercentage: 95 }];
+    const over = parser.buildSegments(makeCopilotStatus({
+      copilot_quota: { updatedAt: Date.now(), quotas, dailyBudget: hubDailyBudget(68.61, true) },
+    }), cfg);
+    const under = parser.buildSegments(makeCopilotStatus({
+      copilot_quota: { updatedAt: Date.now(), quotas, dailyBudget: hubDailyBudget(20, false) },
+    }), cfg);
+
+    expect(over.find(s => s.label === 'quota')?.value).toBe('$10.07/$200.00 · 5% used · ⚠ day $68.61/$46.84');
+    expect(over.find(s => s.label === 'quota')?.bg).toEqual(cfg.colors.rateWarning.bg);
+    expect(under.find(s => s.label === 'quota')?.value).toBe('$10.07/$200.00 · 5% used');
+  });
+
   it('shows Copilot request quota used/limit without the approximate marker', () => {
     const segs = parser.buildSegments(makeCopilotStatus({
       copilot_quota: {

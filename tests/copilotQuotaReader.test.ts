@@ -133,4 +133,38 @@ describe('CopilotQuotaReader', () => {
       quotas: [quota],
     });
   });
+
+  const dailyBudget = {
+    quota: 'premium_interactions',
+    day: '2026-12-08',
+    todayUsedUsd: 68.61,
+    remainingAtDayStartUsd: 1077.32,
+    daysLeft: 23,
+    allowedPerDayUsd: 46.84,
+    overBudget: true,
+  };
+  const quotas = [{ id: 'premium_interactions', remainingPercentage: 40 }];
+
+  it('parseState keeps the llm-hub dailyBudget', () => {
+    const state = new CopilotQuotaReader(file).parseState(JSON.stringify({ updatedAt: 10_000, quotas, dailyBudget }));
+
+    expect(state?.dailyBudget).toEqual(dailyBudget);
+  });
+
+  it('parseState reads a null todayUsedUsd and omits a missing dailyBudget', () => {
+    const reader = new CopilotQuotaReader(file);
+    const noReading = reader.parseState(JSON.stringify({ updatedAt: 10_000, quotas, dailyBudget: { ...dailyBudget, todayUsedUsd: null } }));
+    const oldHub = reader.parseState(JSON.stringify({ updatedAt: 10_000, quotas }));
+
+    expect(noReading?.dailyBudget?.todayUsedUsd).toBeNull();
+    expect(oldHub).toEqual({ updatedAt: 10_000, quotas });
+  });
+
+  it('parseState drops a malformed dailyBudget but keeps the quota', () => {
+    const state = new CopilotQuotaReader(file).parseState(
+      JSON.stringify({ updatedAt: 10_000, quotas, dailyBudget: { ...dailyBudget, overBudget: 'yes' } }),
+    );
+
+    expect(state).toEqual({ updatedAt: 10_000, quotas });
+  });
 });

@@ -119,6 +119,18 @@ export interface CopilotQuotaEntry {
   readonly resetDate?: string;
 }
 
+// llm-hub's even share of a dollar quota for today (UTC day): what was left at the start of the day over the calendar days to the reset.
+export interface CopilotDailyBudget {
+  readonly quota: string;
+  readonly day: string;
+  // Null when the hub has no stored reading to start the day from.
+  readonly todayUsedUsd: number | null;
+  readonly remainingAtDayStartUsd: number;
+  readonly daysLeft: number;
+  readonly allowedPerDayUsd: number;
+  readonly overBudget: boolean;
+}
+
 export interface CopilotQuotaState {
   readonly updatedAt: number;
   readonly polledAt?: number;
@@ -126,6 +138,8 @@ export interface CopilotQuotaState {
   readonly ghUpdatedAt?: number;
   readonly assistantUsageUpdatedAt?: number;
   readonly quotas: readonly CopilotQuotaEntry[];
+  // Sent by llm-hub's usage endpoints since the daily-budget change; older hubs omit it.
+  readonly dailyBudget?: CopilotDailyBudget;
 }
 
 // Which llm-hub router made the pick: Copilot Auto or the hub-wide Smart Auto.

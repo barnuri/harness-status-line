@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import type { CopilotQuotaEntry, CopilotQuotaState } from '../types.ts';
+import type { CopilotDailyBudget, CopilotQuotaEntry, CopilotQuotaState } from '../types.ts';
 import { isRecord } from './isRecord.ts';
 
 export class CopilotQuotaReader {
@@ -65,6 +65,7 @@ export class CopilotQuotaReader {
       const assistantUsageUpdatedAt = this.isFiniteNumber(parsed['assistantUsageUpdatedAt'])
         ? parsed['assistantUsageUpdatedAt']
         : undefined;
+      const dailyBudget = this.parseDailyBudget(parsed['dailyBudget']);
       return quotas.length > 0
         ? {
             updatedAt: parsed['updatedAt'],
@@ -73,6 +74,7 @@ export class CopilotQuotaReader {
             ...(ghUpdatedAt !== undefined ? { ghUpdatedAt } : {}),
             ...(assistantUsageUpdatedAt !== undefined ? { assistantUsageUpdatedAt } : {}),
             quotas,
+            ...(dailyBudget !== null ? { dailyBudget } : {}),
           }
         : null;
     } catch (error) {
@@ -117,6 +119,26 @@ export class CopilotQuotaReader {
       ...(overagePermitted !== undefined ? { overagePermitted } : {}),
       ...(typeof resetDate === 'string' ? { resetDate } : {}),
     };
+  }
+
+  // Optional: an older hub omits it, and a malformed one is dropped rather than failing the whole quota.
+  private parseDailyBudget(value: unknown): CopilotDailyBudget | null {
+    if (!isRecord(value)) {
+      return null;
+    }
+    const { quota, day, remainingAtDayStartUsd, daysLeft, allowedPerDayUsd, overBudget } = value;
+    const todayUsedUsd = this.isFiniteNumber(value['todayUsedUsd']) ? value['todayUsedUsd'] : null;
+    if (
+      typeof quota !== 'string' ||
+      typeof day !== 'string' ||
+      !this.isFiniteNumber(remainingAtDayStartUsd) ||
+      !this.isFiniteNumber(daysLeft) ||
+      !this.isFiniteNumber(allowedPerDayUsd) ||
+      typeof overBudget !== 'boolean'
+    ) {
+      return null;
+    }
+    return { quota, day, todayUsedUsd, remainingAtDayStartUsd, daysLeft, allowedPerDayUsd, overBudget };
   }
 
   private isFiniteNumber(value: unknown): value is number {
