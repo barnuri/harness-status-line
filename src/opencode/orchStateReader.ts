@@ -1,11 +1,17 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { nodeProgress } from '/Users/barnu/sandbox/private/orch-skill/src/shared/node-progress.ts';
 import { isRecord } from '../shared/isRecord.ts';
 import type { OrchWork } from './types.ts';
 
 type OrchRow = Record<string, unknown>;
+
+// Same rule as orch-skill's src/shared/node-progress.ts. Not imported: that repo sits at a different path on every machine.
+const HIDE_DONE_STATUSES: ReadonlySet<string> = new Set(['done', 'skipped', 'covered']);
+const nodeProgress = (nodes: ReadonlyArray<{ readonly status?: unknown }>) => {
+  const handled = nodes.filter(({ status }) => HIDE_DONE_STATUSES.has(String(status ?? ''))).length;
+  return { handled, needToHandle: nodes.length - handled, total: nodes.length };
+};
 
 /**
  * Orch work of one opencode session, read from the orch state folders (`runs/`, `loops/`, `watches/`).

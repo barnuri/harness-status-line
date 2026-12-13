@@ -20,7 +20,8 @@ async function main(): Promise<void> {
   process.stdout.write(JSON.stringify(new StatusParser().buildSegments(status, new ConfigManager().load())));
 }
 
-main().catch((err: unknown) => {
+// Awaited at the top level: on Windows Bun exits silently with no output when this promise is left floating.
+await main().catch((err: unknown) => {
   process.stderr.write(err instanceof Error ? (err.stack ?? err.message) : String(err));
   process.exit(1);
 });
