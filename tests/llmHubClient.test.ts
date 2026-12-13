@@ -75,6 +75,9 @@ describe('LlmHubClient', () => {
             },
           });
         }
+        if (url.pathname === '/api/profiles') {
+          return Response.json({ profiles: [{ name: 'mac', peer: true, base_url: 'http://100.1.2.3:8888/v1' }, { name: 'llmgw', peer: false, base_url: 'http://gw/v1' }] });
+        }
         if (url.pathname === '/api/copilot/usage' && url.searchParams.get('profile') === 'copilot') {
           return Response.json(usageBody);
         }
@@ -174,6 +177,14 @@ describe('LlmHubClient', () => {
 
     expect(lookup).toBeNull();
     expect(performance.now() - started).toBeLessThan(900);
+  });
+
+  it('finds the hub base of a peer profile and nothing for other profiles', async () => {
+    const client = new LlmHubClient(baseUrl);
+
+    expect(await client.fetchPeerBaseUrl('mac')).toBe('http://100.1.2.3:8888');
+    expect(await client.fetchPeerBaseUrl('llmgw')).toBeNull();
+    expect(await client.fetchPeerBaseUrl('missing')).toBeNull();
   });
 
   it('returns no-source on a 404', async () => {

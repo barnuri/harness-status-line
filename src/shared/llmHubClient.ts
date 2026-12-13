@@ -50,6 +50,26 @@ export class LlmHubClient {
     return response?.ok ? this.quotaReader.parseState(response.body) : null;
   }
 
+  // The hub's own `/v1` base of a peer profile (a profile with `peer: true`), or null. The peer's hub serves the usage
+  // of its own profiles, which this hub does not forward.
+  async fetchPeerBaseUrl(profile: string): Promise<string | null> {
+    const raw = await this.get('/api/profiles');
+    if (raw === null) {
+      return null;
+    }
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      const rows = isRecord(parsed) && Array.isArray(parsed['profiles']) ? parsed['profiles'] : [];
+      for (const row of rows) {
+        if (isRecord(row) && row['name'] === profile && row['peer'] === true && typeof row['base_url'] === 'string') {
+          return row['base_url'].replace(/\/v1\/?$/, '');
+        }
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
   // Spend and request count across every profile since local midnight, from the hub's stats (cost estimated by its pricing book).
   async fetchTodayCost(): Promise<LlmHubToday | null> {
     const raw = await this.get(LlmHubClient.TODAY_STATS_PATH);

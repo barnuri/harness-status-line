@@ -47,7 +47,7 @@ export class LlmHubEnricher {
     const isCopilot = profile === LlmHubEnricher.COPILOT_PROFILE;
     const isHub = profile === LlmHubEnricher.HUB_PROFILE;
     if (!isCopilot && !isHub) {
-      return this.applyOwnProfileQuota(status, baseUrl, profile, nowMs);
+      return this.applyOwnProfileQuota(status, baseUrl, profile, nowMs, modelId.slice(profile.length + 1));
     }
 
     const client = new LlmHubClient(baseUrl, this.env['ANTHROPIC_AUTH_TOKEN'], this.timeoutMs);
@@ -113,7 +113,7 @@ export class LlmHubEnricher {
 
 
   // A session started on another profile's model (for example llmgw/...) shows that profile's quota, and nothing else from the hub.
-  private async applyOwnProfileQuota(status: StatusJSON, baseUrl: string, profile: string, nowMs: number): Promise<StatusJSON> {
+  private async applyOwnProfileQuota(status: StatusJSON, baseUrl: string, profile: string, nowMs: number, peerModel = ''): Promise<StatusJSON> {
     if (profile === LlmHubEnricher.COPILOT_PROFILE && status.harness !== 'opencode') {
       return this.copilotQuota.applyForCopilotRoute({ ...status, copilot_quota: undefined, rate_limits: undefined }, nowMs);
     }
@@ -122,7 +122,7 @@ export class LlmHubEnricher {
     }
     const client = new LlmHubClient(baseUrl, this.env['ANTHROPIC_AUTH_TOKEN'], this.timeoutMs);
     const store = new LlmHubStore(client.baseUrl, this.storeDir);
-    const quota = await this.resolveProfileUsage(client, store, profile, nowMs);
+    const quota = (await this.resolveProfileUsage(client, store, profile, nowMs)) ?? (await this.resolvePeerUsage(client, profile, peerModel, nowMs));
     return quota ? { ...status, copilot_quota: quota, rate_limits: undefined } : status;
   }
 
@@ -167,6 +167,21 @@ export class LlmHubEnricher {
     }
     store.writeSelection(session, lookup.selection, nowMs);
     return lookup.selection;
+  }
+
+  // <peer>/<profile>/<model>: the peer's hub owns the usage of its profile (for example mac/copilot/...), so ask it.
+  private async resolvePeerUsage(client: LlmHubClient, peer: string, peerModel: string, nowMs: number): Promise<CopilotQuotaState | null> {
+    const inner = peerModel.split('/')[0];
+    if (!inner || !peerModel.includes('/')) {
+      return null;
+    }
+    const peerBase = await client.fetchPeerBaseUrl(peer);
+    if (peerBase === null) {
+      return null;
+    }
+    const peerClient = new LlmHubClient(peerBase, undefined, this.timeoutMs);
+    const store = new LlmHubStore(peerClient.baseUrl, this.storeDir);
+    return this.resolveProfileUsage(peerClient, store, inner, nowMs);
   }
 
   private async resolveProfileUsage(
