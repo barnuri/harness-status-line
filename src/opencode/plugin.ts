@@ -6,6 +6,7 @@ import type { JSX } from '@opentui/solid/jsx-runtime';
 import { OpencodeStateReader } from './opencodeStateReader.ts';
 import { OpencodeStatusRenderer } from './opencodeStatusRenderer.ts';
 import { HarnessVersionReader, formatHarnessVersion } from '../shared/harnessVersion.ts';
+import { ActivitySegment } from '../shared/activitySegment.ts';
 import { ConfigManager } from '../configManager.ts';
 import type { ActivityState, Config, Segment } from '../types.ts';
 import type { OpencodeTuiSlice } from './types.ts';
@@ -55,6 +56,7 @@ export class OpencodeStatusLinePlugin {
   private running = false;
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
   private pollTimer: ReturnType<typeof setInterval> | undefined;
+  private frameTimer: ReturnType<typeof setInterval> | undefined;
 
   // The host's store is the reactive source: a signal from this repo's own solid-js copy is not tracked by the host.
   constructor(private readonly context: PluginContext) {
@@ -87,6 +89,11 @@ export class OpencodeStatusLinePlugin {
   }
 
   register(): () => void {
+    this.frameTimer = setInterval(() => {
+      if (this.segments.some((segment) => OpencodeStatusLinePlugin.isSpinner(segment))) {
+        this.bumpRevision();
+      }
+    }, ActivitySegment.FRAME_MS);
     const releases = OpencodeStatusLinePlugin.PLACEMENTS.map((placement) =>
       this.context.ui.slot({
         ...placement,
@@ -104,6 +111,7 @@ export class OpencodeStatusLinePlugin {
     );
     return () => {
       clearTimeout(this.refreshTimer);
+      clearInterval(this.frameTimer);
       if (this.pollTimer) {
         clearInterval(this.pollTimer);
       }
@@ -113,7 +121,7 @@ export class OpencodeStatusLinePlugin {
 
   private renderSafely(sessionId: string | undefined): JSX.Element | null {
     try {
-      const current = this.versionedSegments(this.currentSegments(sessionId));
+      const current = this.animatedSegments(this.versionedSegments(this.currentSegments(sessionId)));
       return this.renderer.render(current);
     } catch (err) {
       this.logFailure(err);
@@ -121,6 +129,18 @@ export class OpencodeStatusLinePlugin {
     }
   }
 
+  // Segments are built in a child process, so a spinner frame baked into them stays frozen until the next rebuild.
+  // The frame is redrawn here on every render, and the frame timer triggers those renders while a spinner shows.
+  private animatedSegments(current: ReadonlyArray<Segment>): Segment[] {
+    const frame = ActivitySegment.spinnerFrame(Date.now());
+    return current.map((segment) => (OpencodeStatusLinePlugin.isSpinner(segment) ? { ...segment, icon: `${frame} ` } : segment));
+  }
+
+  private static isSpinner(segment: Segment): boolean {
+    return ActivitySegment.SPINNER_FRAMES.includes(segment.icon.trim());
+  }
+
+  // The version chip is the first segment, the leftmost one on the line.
   private versionedSegments(current: ReadonlyArray<Segment>): Segment[] {
     const isVersionSegment = (segment: Segment): boolean => {
       return segment.icon === '' || (segment.icon === '🏷 ' && segment.value.startsWith('opencode v'));
@@ -137,8 +157,6 @@ export class OpencodeStatusLinePlugin {
       return withoutVersion;
     }
 
-    const modelIndex = withoutVersion.findIndex((segment) => segment.icon === '🤖 ');
-    const insertAt = modelIndex >= 0 ? modelIndex + 1 : 0;
     const versionSegment: Segment = {
       icon: '',
       label: '',
@@ -146,11 +164,7 @@ export class OpencodeStatusLinePlugin {
       fg: this.config.colors.version.fg,
       bg: this.config.colors.version.bg,
     };
-    return [
-      ...withoutVersion.slice(0, insertAt),
-      versionSegment,
-      ...withoutVersion.slice(insertAt),
-    ];
+    return [versionSegment, ...withoutVersion];
   }
 
   // Reads the reactive opencode state on every call, so the line follows new messages and model switches.

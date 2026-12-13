@@ -112,6 +112,18 @@ export class StatusParser {
 
     const sessionId = this.resolveSessionId(status);
     const orch = sessionId ? this.orchReader.read(sessionId) : null;
+    if (visibility.version) {
+      const version = this.extractHarnessVersion(status);
+      if (version) {
+        segments.push({
+          icon: '',
+          label: '',
+          value: version,
+          fg: colors.version.fg,
+          bg: colors.version.bg,
+        });
+      }
+    }
     if (visibility.activity) {
       const activity = status.activity ?? this.activityReader.read(sessionId, status.transcript_path);
       if (activity) {
@@ -175,19 +187,6 @@ export class StatusParser {
         fg: colors.model.fg,
         bg: colors.model.bg,
       });
-    }
-
-    if (visibility.version) {
-      const version = this.extractHarnessVersion(status);
-      if (version) {
-        segments.push({
-          icon: '',
-          label: '',
-          value: version,
-          fg: colors.version.fg,
-          bg: colors.version.bg,
-        });
-      }
     }
 
     if (effort && !status.llm_hub_auto) {

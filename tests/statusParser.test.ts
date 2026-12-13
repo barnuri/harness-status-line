@@ -70,14 +70,11 @@ describe('harness version segment', () => {
       expect(rendered.match(/v\d+\.\d+\.\d+/g)).toHaveLength(1);
     });
 
-    it(`places the ${harness} version chip directly after the model`, () => {
+    it(`places the ${harness} version chip first, the leftmost segment`, () => {
       const modelStatus = { ...status, model: harness === 'Claude Code' ? 'claude-sonnet-4-6' : { display_name: 'Auto' } };
       const segments = parser.buildSegments(modelStatus, cfg);
-      const modelIndex = segments.findIndex((segment) => segment.icon === '🤖 ');
-      expect(segments[modelIndex]?.value).not.toContain(' v');
-      expect(segments[modelIndex + 1]?.value).toMatch(/^v\d+\.\d+\.\d+$/);
-      expect(segments[modelIndex + 1]?.bg).toEqual(cfg.colors.version.bg);
-      expect(segments[modelIndex + 1]?.bg).not.toEqual(segments[modelIndex]?.bg);
+      expect(segments[0]?.value).toMatch(/^v\d+\.\d+\.\d+$/);
+      expect(segments[0]?.bg).toEqual(cfg.colors.version.bg);
     });
   }
 
@@ -1244,10 +1241,10 @@ describe('buildSegments() — ordering', () => {
         rate_limits: { session: { remaining: 50, limit: 100 } },
       }, cfg);
       const icons = segs.map(s => s.icon);
-      expect(icons[0]).toBe('📁 ');
-      expect(icons[1]).toBe('⎇ ');
-      expect(icons[2]).toBe('🤖 ');
-      expect(icons[3]).toBe('');
+      expect(icons[0]).toBe('');
+      expect(icons[1]).toBe('📁 ');
+      expect(icons[2]).toBe('⎇ ');
+      expect(icons[3]).toBe('🤖 ');
       expect(icons[4]).toBe('⏳ ');
       expect(icons[5]).toBe('✨ ');
       expect(icons[6]).toBe('⏱ ');
@@ -1629,8 +1626,9 @@ describe('buildSegments() — Copilot CLI payload', () => {
       const segs = effortParser.buildSegments(makeCopilotStatus(), cfg);
       expect(segs.find(s => s.icon === '🧠 ')?.value).toBe('high');
       const versionIndex = segs.findIndex(s => /^v\d+\.\d+\.\d+$/.test(s.value));
+      expect(versionIndex).toBe(0);
       const icons = segs.map(s => s.icon);
-      expect(icons.indexOf('🧠 ')).toBe(versionIndex + 1);
+      expect(icons.indexOf('🧠 ')).toBeGreaterThan(versionIndex);
 
       const named = makeCopilotStatus({
         model: { id: 'claude-opus-5.5', display_name: 'claude-opus-5.5 · high' },

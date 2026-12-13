@@ -103,23 +103,24 @@ describe('StatusParser activity segment', () => {
     writeState('s-first', 'running');
     const parser = new StatusParser(undefined, undefined, reader);
     const segments = parser.buildSegments({ session_id: 's-first', cwd: '/repo/project' }, ConfigManager.DEFAULT_CONFIG);
-    expect(segments[0]?.value).toBe('running');
-    expect(segments[1]?.icon).toBe('📁 ');
+    const shown = segments.filter((segment) => segment.icon !== '');
+    expect(shown[0]?.value).toBe('running');
+    expect(shown[1]?.icon).toBe('📁 ');
   });
 
   it('prefers the payload activity over the state file', () => {
     writeState('s-payload', 'running');
     const parser = new StatusParser(undefined, undefined, reader);
     const segments = parser.buildSegments({ session_id: 's-payload', activity: 'error' }, ConfigManager.DEFAULT_CONFIG);
-    expect(segments[0]?.value).toBe('error');
+    expect(segments.find((segment) => segment.icon !== '')?.value).toBe('error');
   });
 
   it('omits the segment without a state, or when hidden in config', () => {
     const parser = new StatusParser(undefined, undefined, reader);
-    expect(parser.buildSegments({ session_id: 'missing', cwd: '/x' }, ConfigManager.DEFAULT_CONFIG)[0]?.icon).toBe('📁 ');
+    expect(parser.buildSegments({ session_id: 'missing', cwd: '/x' }, ConfigManager.DEFAULT_CONFIG).find((segment) => segment.icon !== '')?.icon).toBe('📁 ');
     writeState('s-hidden', 'idle');
     const config = { ...ConfigManager.DEFAULT_CONFIG, segments: { ...ConfigManager.DEFAULT_CONFIG.segments, activity: false } };
-    expect(parser.buildSegments({ session_id: 's-hidden', cwd: '/x' }, config)[0]?.icon).toBe('📁 ');
+    expect(parser.buildSegments({ session_id: 's-hidden', cwd: '/x' }, config).find((segment) => segment.icon !== '')?.icon).toBe('📁 ');
   });
 });
 

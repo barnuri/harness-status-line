@@ -46,10 +46,15 @@ export class ActivitySegment {
     return { icon: '▸ ', label: '', value, fg: color.fg, bg: color.bg };
   }
 
+  /** The spinner frame for a moment in time. */
+  static spinnerFrame(nowMs: number): string {
+    const frames = ActivitySegment.SPINNER_FRAMES;
+    return frames[Math.floor(nowMs / ActivitySegment.FRAME_MS) % frames.length]!;
+  }
+
   private glyph(state: ActivityState, nowMs: number): string {
     if (state === 'running' || state === 'compacting') {
-      const frames = ActivitySegment.SPINNER_FRAMES;
-      return frames[Math.floor(nowMs / ActivitySegment.FRAME_MS) % frames.length]!;
+      return ActivitySegment.spinnerFrame(nowMs);
     }
     return ActivitySegment.ICONS[state];
   }

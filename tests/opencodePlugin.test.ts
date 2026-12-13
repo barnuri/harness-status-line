@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { OpencodeStatusLinePlugin } from '../src/opencode/plugin.ts';
 import type { RgbColor, Segment } from '../src/types.ts';
+import { ActivitySegment } from '../src/shared/activitySegment.ts';
 
 const color: RgbColor = [255, 255, 255];
 const versionColor: RgbColor = [14, 116, 144];
@@ -20,6 +21,28 @@ function versioned(current: Segment[], appVersion = '2.4.1', visible = true): Se
   return method.versionedSegments(current);
 }
 
+describe('opencode plugin spinner redraw', () => {
+  function animated(current: Segment[], nowMs: number): Segment[] {
+    const realNow = Date.now;
+    Date.now = () => nowMs;
+    try {
+      const plugin = Object.create(OpencodeStatusLinePlugin.prototype) as OpencodeStatusLinePlugin;
+      const method = plugin as unknown as { animatedSegments: (segments: Segment[]) => Segment[] };
+      return method.animatedSegments(current);
+    } finally {
+      Date.now = realNow;
+    }
+  }
+
+  it('redraws a baked spinner frame for the current time and keeps other icons', () => {
+    const spinner = { ...segment('orch: 1 running, 6/8'), icon: '⠋ ' };
+    const later = animated([spinner, segment('model', '🤖 ')], ActivitySegment.FRAME_MS * 3);
+    expect(later[0]?.icon).toBe(`${ActivitySegment.SPINNER_FRAMES[3]} `);
+    expect(later[1]?.icon).toBe('🤖 ');
+    expect(spinner.icon).toBe('⠋ ');
+  });
+});
+
 describe('opencode plugin version chip', () => {
   it('claims one footer without appending a second copy', () => {
     const placements = (OpencodeStatusLinePlugin as unknown as { PLACEMENTS: ReadonlyArray<{ append?: string; replace?: string }> }).PLACEMENTS;
@@ -31,9 +54,9 @@ describe('opencode plugin version chip', () => {
     expect(segments.map((item) => item.value)).toContain('v2.4.1');
   });
 
-  it('places a separate version chip after a selected model', () => {
+  it('places a separate version chip first, before the model', () => {
     const segments = versioned([segment('claude-sonnet-5-5', '🤖 ')]);
-    expect(segments.map((item) => item.value)).toEqual(['claude-sonnet-5-5', 'v2.4.1']);
+    expect(segments.map((item) => item.value)).toEqual(['v2.4.1', 'claude-sonnet-5-5']);
   });
 
   it('removes stale standalone chips before inserting one normalized chip', () => {
@@ -42,7 +65,7 @@ describe('opencode plugin version chip', () => {
       segment('v2.4.1'),
       segment('claude-sonnet-5-5', '🤖 '),
     ]);
-    expect(segments.map((item) => item.value)).toEqual(['claude-sonnet-5-5', 'v2.4.1']);
+    expect(segments.map((item) => item.value)).toEqual(['v2.4.1', 'claude-sonnet-5-5']);
   });
 
   it('hides the version chip when segments.version is false', () => {
@@ -52,7 +75,7 @@ describe('opencode plugin version chip', () => {
 
   it('uses the version color instead of the model color', () => {
     const segments = versioned([segment('claude-sonnet-5-5', '🤖 ')]);
-    expect(segments[1]?.bg).toEqual(versionColor);
+    expect(segments[0]?.bg).toEqual(versionColor);
     expect(segments[1]?.bg).not.toEqual(segments[0]?.bg);
   });
 });
