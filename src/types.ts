@@ -256,6 +256,8 @@ export interface SubagentRowOutput {
 
 export interface OpencodeStatusInput {
   readonly harness: 'opencode';
+  // Live state from the TUI (activityTracker): running, idle, error, interrupted, permission, ...
+  readonly activity?: ActivityState;
   readonly directory?: string;
   readonly model?: string;
   readonly modelId?: string;

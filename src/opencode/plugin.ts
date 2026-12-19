@@ -4,6 +4,7 @@ import * as path from 'path';
 import { jsx } from '@opentui/solid/jsx-runtime';
 import type { JSX } from '@opentui/solid/jsx-runtime';
 import { OpencodeStateReader } from './opencodeStateReader.ts';
+import { OpencodeActivityTracker } from './activityTracker.ts';
 import { OpencodeStatusRenderer } from './opencodeStatusRenderer.ts';
 import { HarnessVersionReader, formatHarnessVersion } from '../shared/harnessVersion.ts';
 import { ActivitySegment } from '../shared/activitySegment.ts';
@@ -44,6 +45,9 @@ export class OpencodeStatusLinePlugin {
   private static readonly ERROR_LOG = path.join(os.homedir(), '.claude', 'harness-status-line-opencode-error.log');
 
   private readonly stateReader = new OpencodeStateReader();
+  private readonly activityTracker: OpencodeActivityTracker;
+  private stopActivityListen: (() => void) | undefined;
+  private shownActivity: ActivityState | null = null;
   private readonly renderer = new OpencodeStatusRenderer();
   private readonly harnessVersionReader = new HarnessVersionReader();
   private readonly config: Config = new ConfigManager().load();
@@ -61,11 +65,18 @@ export class OpencodeStatusLinePlugin {
   // The host's store is the reactive source: a signal from this repo's own solid-js copy is not tracked by the host.
   constructor(private readonly context: PluginContext) {
     this.revision = context.storage.memory('harness-status-line', { initial: { revision: 0 } });
+    this.activityTracker = new OpencodeActivityTracker(context);
     this.segments = this.readCache();
     // Poll the selected model so changes invoked by commands such as `/model` are detected
     // even when the host does not re-render the slot immediately. Lightweight: checks every 300ms.
     this.pollTimer = setInterval(() => {
       try {
+        const activity = this.activityTracker.current(this.activityTracker.routeSessionId());
+        if (activity !== this.shownActivity) {
+          // A turn started, ended or asked for permission: redraw now, the spinner and the icon follow.
+          this.shownActivity = activity;
+          this.bumpRevision();
+        }
         const input = this.stateReader.read(this.context, undefined);
         const key = `${input.providerId ?? ''}/${input.modelId ?? ''}`;
         if (key && key !== this.builtModelKey && !this.running) {
@@ -89,6 +100,7 @@ export class OpencodeStatusLinePlugin {
   }
 
   register(): () => void {
+    this.stopActivityListen = this.activityTracker.start();
     this.frameTimer = setInterval(() => {
       if (this.segments.some((segment) => OpencodeStatusLinePlugin.isSpinner(segment))) {
         this.bumpRevision();
@@ -112,6 +124,7 @@ export class OpencodeStatusLinePlugin {
     return () => {
       clearTimeout(this.refreshTimer);
       clearInterval(this.frameTimer);
+      this.stopActivityListen?.();
       if (this.pollTimer) {
         clearInterval(this.pollTimer);
       }
@@ -170,7 +183,10 @@ export class OpencodeStatusLinePlugin {
   // Reads the reactive opencode state on every call, so the line follows new messages and model switches.
   private currentSegments(sessionId: string | undefined): Segment[] {
     void this.revision[0].revision;
-    const input = this.stateReader.read(this.context, sessionId);
+    const input = OpencodeStatusLinePlugin.inputWithActivity(
+      this.stateReader.read(this.context, sessionId),
+      this.activityTracker.current(sessionId ?? this.activityTracker.routeSessionId()),
+    );
     const inputKey = JSON.stringify(input);
     const modelKey = `${input.providerId ?? ''}/${input.modelId ?? ''}`;
     const nowMs = Date.now();
@@ -205,6 +221,11 @@ export class OpencodeStatusLinePlugin {
         this.bumpRevision();
       });
     return this.segments;
+  }
+
+  /** The CLI runs in a child process with no TUI API, so the live activity travels in its input. */
+  static inputWithActivity<T extends { readonly activity?: ActivityState }>(input: T, activity: ActivityState | null): T {
+    return activity ? { ...input, activity } : input;
   }
 
   // The last good segments stay on screen when a run fails, for example while the code is mid-edit.

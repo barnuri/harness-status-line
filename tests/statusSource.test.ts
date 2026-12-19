@@ -194,3 +194,14 @@ describe('OpencodeStatusSource.build()', () => {
     });
   });
 });
+
+describe('OpencodeStatusSource activity', () => {
+  it('maps the live activity to the status activity field, so the activity segment shows', () => {
+    const status = source.build({ harness: 'opencode', sessionId: 'ses-1', activity: 'running' }, null);
+    expect(status.activity).toBe('running');
+    const config = configWith({ activity: true });
+    const segments = parser.buildSegments(status, config);
+    expect(segments.some((segment) => segment.value === 'running')).toBe(true);
+    expect(source.build({ harness: 'opencode' }, null).activity).toBeUndefined();
+  });
+});

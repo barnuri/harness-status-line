@@ -10,6 +10,7 @@ export class OpencodeStatusSource {
       ...(input.model ? { model: input.model } : {}),
       ...(input.sessionId ? { session_id: input.sessionId } : {}),
       ...(input.version ? { version: input.version } : {}),
+      ...(input.activity ? { activity: input.activity } : {}),
       ...(contextWindow ? { context_window: contextWindow } : {}),
       ...(snapshot?.rate_limits ? { rate_limits: snapshot.rate_limits } : {}),
       ...(snapshot?.api ? { api: snapshot.api } : {}),

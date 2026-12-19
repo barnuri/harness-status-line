@@ -79,3 +79,11 @@ describe('opencode plugin version chip', () => {
     expect(segments[1]?.bg).not.toEqual(segments[0]?.bg);
   });
 });
+
+describe('opencode plugin activity input', () => {
+  it('adds the live activity to the CLI input only when the TUI has one', () => {
+    const input = { harness: 'opencode' as const, sessionId: 'ses-1' };
+    expect(OpencodeStatusLinePlugin.inputWithActivity(input, 'running')).toEqual({ ...input, activity: 'running' });
+    expect(OpencodeStatusLinePlugin.inputWithActivity(input, null)).toBe(input);
+  });
+});
