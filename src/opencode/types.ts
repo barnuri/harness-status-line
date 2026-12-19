@@ -37,6 +37,10 @@ export interface OrchWork {
   readonly total: number;
   readonly loops: number;
   readonly monitors: number;
+  /** The id (folder name) of the session's run, shown with its status when the run is not running. */
+  readonly runId: string | null;
+  /** The run status as orch writes it (running, paused, error, ...). */
+  readonly runStatus: string | null;
   /** The title of the session's run (or its id when untitled), shown as run info. */
   readonly runTitle: string | null;
 }

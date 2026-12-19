@@ -35,6 +35,10 @@ export class ActivitySegment {
 
   /** The orch work of a session, shown beside any activity state: the running spinner and colors with the node counts. */
   buildOrch(work: OrchWork, colors: SegmentColorMap, nowMs: number = Date.now()): Segment {
+    if (work.runStatus !== null && work.runStatus !== 'running') {
+      const color = work.runStatus === 'error' ? colors.activityError : colors.activityWaiting;
+      return { icon: `${this.glyph('running', nowMs)} `, label: '', value: `${work.runId ?? 'run'}: ${work.runStatus}, ${work.handled}/${work.total}`, fg: color.fg, bg: color.bg };
+    }
     const color = colors.activityRunning;
     return { icon: `${this.glyph('running', nowMs)} `, label: '', value: `orch: ${work.running} running, ${work.handled}/${work.total}`, fg: color.fg, bg: color.bg };
   }

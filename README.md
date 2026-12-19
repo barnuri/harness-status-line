@@ -324,7 +324,7 @@ Note `refreshInterval` is in **seconds** here (Copilot CLI's own convention), un
 | quota | Copilot GitHub CLI `premium_interactions` entitlement or `assistant.usage` cache | Shows the most-used finite plan quota as `% used · reset in …`. Never sourced from llm-hub. |
 | lines | `cost.total_lines_added` / `total_lines_removed` | Off by default; when enabled, shown as `+12/-3` unless both are 0. |
 | yolo | `allow_all_enabled` | Shows `yolo: on` when Copilot CLI's allow-all mode is enabled. |
-| orch / background / agents | Shared orch state and opencode job store by `session_id` | Shows running orch work, loops/monitors, shell jobs, and subagents when reachable. |
+| orch / background / agents | Shared orch state and opencode job store by `session_id` | Shows the orch run of the session whose status is open (any status but `done`, `covered`, `cancelled`), with its status and node counts (`orch: N running, H/T` while running, `<run-id>: <status>, H/T` otherwise, waiting colors for non-running, error colors for `error`). Also shows loops/monitors, shell jobs, and subagents when reachable. |
 | automations / goal / todos | Shared opencode schedule state by `session_id` | Controlled by the existing `segments.automations`, `segments.goal`, and `segments.goals` keys. |
 
 Copilot CLI doesn't send `api`/`rate_limits` or plan quota in custom status-line stdin. Copilot quota is omitted when neither the GitHub entitlement nor `assistant.usage` produces a usable snapshot. Hub-routed Copilot models follow the same rule: llm-hub may supply selection, context, price, and today spend, but never Copilot quota or a quota fallback.

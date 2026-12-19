@@ -22,6 +22,8 @@ const nodeProgress = (nodes: ReadonlyArray<{ readonly status?: unknown }>) => {
 export class OrchStateReader {
   private static readonly HOME = path.join(os.homedir(), '.harness-orch');
   private static readonly RUNNING = 'running';
+  // Run statuses from orch-skill src/shared/types/run-status.ts (RUN_STATUSES). Every other status is open and shows.
+  private static readonly TERMINAL_RUN_STATUSES: ReadonlyArray<string> = ['done', 'covered', 'cancelled'];
   private static readonly LOOPS = 'loops';
   private static readonly WATCHES = 'watches';
   private static readonly RUNS = 'runs';
@@ -29,9 +31,9 @@ export class OrchStateReader {
 
   constructor(private readonly home: string = OrchStateReader.HOME) {}
 
-  /** The orch work of a session, or null when it has no run with status running. A run between nodes still shows. Never throws. */
+  /** The orch work of a session, or null when it has no open run (any status but done, covered, cancelled). A run between nodes still shows. Never throws. */
   read(sessionId: string): OrchWork | null {
-    const runs = this.rows(OrchStateReader.RUNS).filter(([, state]) => state.status === OrchStateReader.RUNNING && this.coordinatorSession(state) === sessionId);
+    const runs = this.rows(OrchStateReader.RUNS).filter(([, state]) => this.isOpen(state) && this.coordinatorSession(state) === sessionId);
     const nodes = runs.flatMap(([, state]) => this.nodes(state));
     const running = nodes.filter((node) => node.status === 'running').length;
     if (runs.length === 0) {
@@ -46,8 +48,14 @@ export class OrchStateReader {
       total: progress.total,
       loops: this.countOwned(OrchStateReader.LOOPS, mine),
       monitors: this.countOwned(OrchStateReader.WATCHES, mine),
+      runId: id ?? null,
+      runStatus: typeof state?.status === 'string' ? state.status : null,
       runTitle: this.title(state, id),
     };
+  }
+
+  private isOpen(state: OrchRow): boolean {
+    return typeof state.status === 'string' && !OrchStateReader.TERMINAL_RUN_STATUSES.includes(state.status);
   }
 
   // The coordinator's session id, or the session that started the run when the coordinator has none
@@ -62,9 +70,10 @@ export class OrchStateReader {
     return Array.isArray(state.nodes) ? state.nodes.filter(isRecord) : [];
   }
 
+  // The stored title can carry the "Goal: " prefix twice (orch writes it on top of the goal text); keep one.
   private title(state: OrchRow | undefined, id: string | undefined): string | null {
     if (typeof state?.title === 'string' && state.title.trim() !== '') {
-      return state.title.trim();
+      return state.title.trim().replace(/^(?:Goal:\s*){2,}/, 'Goal: ');
     }
     return id ?? null;
   }
