@@ -1,7 +1,7 @@
 import type { Segment, SegmentColorMap } from '../types.ts';
 import type { AutomationWork, GoalWork, SessionGoal } from '../opencode/scheduleStateReader.ts';
 
-/** Builds `⏰ 2 scheduled · next 28m` (plus a warning chip `1 failed`) `☑ 3/7 · current item` (todos) and `🎯 goal 3/50 · objective` (/goal). */
+/** Builds `⏰ 2 scheduled · next 28m` (plus a warning chip `1 failed`) `☑ 3/7 · current item` (todos) and `🎯 goal · objective` (/goal). */
 export class ScheduleSegment {
   static readonly CURRENT_MAX = 30;
   private static readonly SEPARATOR = ' · ';
@@ -41,7 +41,7 @@ export class ScheduleSegment {
       return null;
     }
     const objective = goal.objective.replace(/\s+/g, ' ').trim().slice(0, ScheduleSegment.CURRENT_MAX).trimEnd();
-    const parts = [`goal ${goal.rounds}/${goal.maxRounds}`, objective];
+    const parts = ['goal', objective];
     if (goal.status === 'paused') {
       parts.splice(1, 0, 'paused');
     }

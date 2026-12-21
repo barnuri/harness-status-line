@@ -138,9 +138,9 @@ describe('session goal', () => {
   });
   it('renders active, paused (warning color, no reason) and hides complete or none', () => {
     const active = segment.buildGoal(reader().read('me').goal, colors);
-    expect(active?.icon + (active?.value ?? '')).toBe('🎯 goal 3/50 · Ship the graph wrapper and the');
+    expect(active?.icon + (active?.value ?? '')).toBe('🎯 goal · Ship the graph wrapper and the');
     const paused = segment.buildGoal(reader().read('paused').goal, colors);
-    expect(paused?.value).toBe('goal 3/50 · paused · Fix tests');
+    expect(paused?.value).toBe('goal · paused · Fix tests');
     expect(paused?.bg).toEqual(colors.rateWarning.bg);
     expect(segment.buildGoal(reader().read('complete').goal, colors)).toBeNull();
     expect(segment.buildGoal(null, colors)).toBeNull();

@@ -282,7 +282,7 @@ bunx barnuri/harness-status-line config set segments.autorun false
 The opencode line shows three chips, each hidden when empty. They read opencode's own database read-only (cached 5 s). Copilot stdin uses the same session-id-based reader, so a Copilot session that shares reachable opencode state shows the same automations, `/goal`, and todos.
 
 - `⏰ 2 scheduled · next 28m` while the session has active automations, with a `1 failed` chip when a run failed.
-- `🎯 goal 3/50 · <objective>` for the session's `/goal` (rounds/max rounds). A paused goal reads `🎯 goal 3/50 · paused · <objective>` in the warning color. A complete goal is hidden.
+- `🎯 goal · <objective>` for the session's `/goal`. A paused goal reads `🎯 goal · paused · <objective>` in the warning color. A complete goal is hidden.
 - `☑ 3/7 · Wire graph wrapper` for the todo list while items are open.
 
 The todo chip keeps its old toggle name `segments.goals` for backward compatibility; `/goal` uses `segments.goal`. Turn chips off with:
